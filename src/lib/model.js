@@ -1,0 +1,67 @@
+import { cat, fluxoOf } from './categories.js'
+import { monthOf } from './format.js'
+
+// efeito real de um movimento (o finlab guarda em impacto_c a parte já devolvida/partilhada)
+export const efeito = r => (r.impacto_c ?? r.valor_c)
+
+// Marca registos que já aparecem no extrato (mesmo valor, de 1 dia antes a 3 depois): não contam duas vezes.
+export function reconcile (rows) {
+  const ext = rows.filter(r => r.origem === 'extrato')
+  const end = ext.reduce((m, r) => (r.data > m ? r.data : m), '')
+  const used = new Set(rows.filter(r => r.liga_a).map(r => r.liga_a))
+  const dayDiff = (a, b) => (new Date(a + 'T00:00') - new Date(b + 'T00:00')) / 864e5
+  for (const r of rows) {
+    r.fluxo2 = fluxoOf(r.categoria)
+    if (r.origem === 'extrato') { r.estado = 'extrato'; continue }
+    let m = r.liga_a ? ext.find(e => e.id === r.liga_a) : null
+    if (!m && r.data <= end) {
+      m = ext.find(e => !used.has(e.id) && e.valor_c === r.valor_c && dayDiff(e.data, r.data) >= -1 && dayDiff(e.data, r.data) <= 3)
+      if (m) used.add(m.id)
+    }
+    r.par = m || null
+    r.estado = m ? 'no extrato' : r.data <= end ? 'sem par' : (r.confirmado ? 'confirmado' : 'por confirmar')
+  }
+  return { rows, fimExtrato: end }
+}
+// movimentos que contam nos totais (os registos já cobertos pelo extrato ficam de fora)
+export const counted = rows => rows.filter(r => r.estado !== 'no extrato')
+
+export function months (rows) {
+  return [...new Set(rows.map(r => monthOf(r.data)))].sort().reverse()
+}
+export const sum = (R, f = () => true, k = efeito) => R.reduce((s, r) => (f(r) ? s + k(r) : s), 0)
+
+export function summary (R) {
+  const gastos = R.filter(r => r.fluxo2 === 'gasto')
+  const byCat = {}
+  for (const r of gastos) { (byCat[r.categoria] ||= { id: r.categoria, v: 0, R: [] }); byCat[r.categoria].v -= efeito(r); byCat[r.categoria].R.push(r) }
+  const cats = Object.values(byCat).filter(c => c.v > 0).sort((a, b) => b.v - a.v)
+  const apostas = R.filter(r => r.fluxo2 === 'apostas')
+  const amigos = R.filter(r => r.fluxo2 === 'amigos')
+  return {
+    gasto: -sum(gastos),
+    entrou: sum(R, r => r.fluxo2 === 'receitas' && r.valor_c > 0, r => r.valor_c),
+    apostas: sum(apostas, undefined, r => r.valor_c),
+    apostasDep: -sum(apostas, r => r.valor_c < 0, r => r.valor_c),
+    apostasLev: sum(apostas, r => r.valor_c > 0, r => r.valor_c),
+    amigos: sum(amigos, undefined, r => r.valor_c),
+    amigosN: amigos.length,
+    cats
+  }
+}
+export function bySub (R) {
+  const m = {}
+  for (const r of R) { const k = r.subcategoria || 'Sem subcategoria'; (m[k] ||= { k, v: 0, n: 0 }); m[k].v -= efeito(r); m[k].n++ }
+  return Object.values(m).sort((a, b) => b.v - a.v)
+}
+export function people (R) {
+  const m = {}
+  for (const r of R) {
+    if (!r.pessoa) continue
+    const o = (m[r.pessoa] ||= { nome: r.pessoa, env: 0, rec: 0, R: [] })
+    if (r.valor_c < 0) o.env -= r.valor_c; else o.rec += r.valor_c
+    o.R.push(r)
+  }
+  return Object.values(m).sort((a, b) => (b.env + b.rec) - (a.env + a.rec))
+}
+export { cat }

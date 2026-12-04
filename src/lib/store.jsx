@@ -1,0 +1,102 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { supa } from './supabase.js'
+import { reconcile, months as monthsOf } from './model.js'
+import { monthOf, today, cents } from './format.js'
+import { parse } from './parser.js'
+import { fluxoOf } from './categories.js'
+
+const Ctx = createContext(null)
+export const useData = () => useContext(Ctx)
+const ls = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v) } catch { return d } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } }
+export { ls }
+
+export const FLUXO = { gasto: 'Despesa Real', apostas: 'Apostas / Jogo', amigos: 'Acerto / Grupo', interno: 'Poupança', receitas: 'Receita Real' }
+// converte o que o assistente percebeu numa linha da tabela movimentos
+export function toRow (o, origem = 'registo', texto = '') {
+  const c = cents(o.val)
+  return {
+    data: o.d || today(), conta: o.acc || 'Outra', descricao: (o.desc || '').slice(0, 80), valor_c: o.io === 'in' ? c : -c,
+    categoria: o.cat || 'Outros / Por Rever', subcategoria: o.sub || '', pessoa: (o.who || '').slice(0, 40),
+    fluxo: FLUXO[fluxoOf(o.cat)] || 'Despesa Real', origem, texto_original: texto.slice(0, 300), confirmado: origem === 'registo'
+  }
+}
+
+export function DataProvider ({ children }) {
+  const [rows, setRows] = useState(null)
+  const [saldos, setSaldos] = useState([])
+  const [correcoes, setCorrecoes] = useState([])
+  const [inboxWait, setInboxWait] = useState([])
+  const [error, setError] = useState('')
+  const [month, setMonthRaw] = useState(() => ls.get('mes', ''))
+  const [conta, setContaRaw] = useState(() => ls.get('conta', ''))
+  const setMonth = m => { setMonthRaw(m); ls.set('mes', m) }
+  const setConta = c => { setContaRaw(c); ls.set('conta', c) }
+
+  const load = useCallback(async () => {
+    const all = []
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supa.from('movimentos').select('*').order('data', { ascending: false }).order('id', { ascending: false }).range(from, from + 999)
+      if (error) { setError(error.message); return }
+      all.push(...data); if (data.length < 1000) break
+    }
+    setRows(all)
+    const [s, c] = await Promise.all([supa.from('saldos').select('*'), supa.from('correcoes').select('*')])
+    setSaldos(s.data || []); setCorrecoes(c.data || [])
+  }, [])
+
+  // caixa do atalho do iPhone: o que chega com valor entra logo (por confirmar); sem valor fica à espera
+  const importInbox = useCallback(async (pessoas, corr) => {
+    const { data, error } = await supa.from('registos_inbox').select('*').eq('processado', false).order('id').limit(50)
+    if (error || !data?.length) return 0
+    const done = [], add = [], wait = []
+    for (const r of data) {
+      const txt = [r.comerciante, r.valor, r.texto, r.conta].filter(Boolean).join(' ').trim()
+      if (!txt) { done.push(r.id); continue }
+      const o = parse(txt, { pessoas, correcoes: corr }, new Date(r.criado))
+      if (r.valor && !o.val) o.val = String(r.valor).replace(/[^\d,.]/g, '')
+      if (cents(o.val)) { add.push({ ...toRow(o, 'atalho', txt), confirmado: false }); done.push(r.id) } else wait.push({ id: r.id, texto: txt, o })
+    }
+    if (add.length) await supa.from('movimentos').insert(add)
+    if (done.length) await supa.from('registos_inbox').update({ processado: true }).in('id', done)
+    setInboxWait(wait)
+    if (add.length) await load()
+    return add.length
+  }, [load])
+
+  useEffect(() => { load() }, [load])
+
+  const api = useMemo(() => {
+    const rec = rows ? reconcile(rows.map(r => ({ ...r }))) : { rows: [], fimExtrato: '' }
+    const ms = monthsOf(rec.rows)
+    const cur = monthOf(today())
+    const mList = ms.includes(cur) ? ms : [cur, ...ms]
+    const m = mList.includes(month) ? month : mList[0]
+    const pessoas = [...new Set(rec.rows.map(r => r.pessoa).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt'))
+    const contas = [...new Set(rec.rows.filter(r => r.origem === 'extrato').map(r => r.conta))].filter(Boolean).sort((a, b) => (a === 'Santander' ? -1 : b === 'Santander' ? 1 : a.localeCompare(b)))
+    const inConta = r => !conta || r.conta === conta || (conta === 'Santander' && r.conta === 'MB Way') // o MB Way sai do Santander
+    const doMes = rec.rows.filter(r => monthOf(r.data) === m && inConta(r))
+    return {
+      loading: rows === null, error, all: rec.rows, fimExtrato: rec.fimExtrato, months: mList, month: m, setMonth, conta, setConta, contas, pessoas,
+      doMes, saldos, correcoes, inboxWait, setInboxWait, reload: load,
+      importInbox: () => importInbox(pessoas, correcoes),
+      async add (row) { const { data, error } = await supa.from('movimentos').insert(row).select().single(); if (error) throw error; setRows(rs => [data, ...rs]); return data },
+      async update (id, patch) { const { data, error } = await supa.from('movimentos').update({ ...patch, editado: new Date().toISOString() }).eq('id', id).select().single(); if (error) throw error; setRows(rs => rs.map(r => (r.id === id ? data : r))); return data },
+      async updateMany (ids, patch) { const { error } = await supa.from('movimentos').update({ ...patch, editado: new Date().toISOString() }).in('id', ids); if (error) throw error; setRows(rs => rs.map(r => (ids.includes(r.id) ? { ...r, ...patch } : r))) },
+      async remove (id) { const { error } = await supa.from('movimentos').delete().eq('id', id); if (error) throw error; setRows(rs => rs.filter(r => r.id !== id)) },
+      async learn (c) { if (!c.de) return; await supa.from('correcoes').upsert({ ...c, quando: new Date().toISOString() }); setCorrecoes(cs => [c, ...cs.filter(x => x.de !== c.de)]) },
+      async markInbox (id) { await supa.from('registos_inbox').update({ processado: true }).eq('id', id); setInboxWait(w => w.filter(x => x.id !== id)) }
+    }
+  }, [rows, saldos, correcoes, inboxWait, month, conta, error, load, importInbox])
+
+  return <Ctx.Provider value={api}>{children}</Ctx.Provider>
+}
+
+export function useSession () {
+  const [s, setS] = useState(undefined)
+  useEffect(() => {
+    supa.auth.getSession().then(({ data }) => setS(data.session))
+    const { data } = supa.auth.onAuthStateChange((_e, sess) => setS(sess))
+    return () => data.subscription.unsubscribe()
+  }, [])
+  return s
+}

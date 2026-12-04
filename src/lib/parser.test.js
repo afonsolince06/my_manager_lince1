@@ -1,0 +1,42 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { parse, patch, words2num, parseQuestion, isCorrection } from './parser.js'
+const now = new Date('2026-12-04T20:00:00')
+const P = { pessoas: ['Ana', 'Miguel H.', 'Henrique', 'Mota'] }
+const pick = (t, ctx = P) => { const o = parse(t, ctx, now); return [o.val, o.io, o.cat, o.sub || '', o.desc, o.who || '', o.d] }
+test('valores por extenso', () => {
+  assert.equal(words2num('doze e cinquenta no continente'), '12,50')
+  assert.equal(words2num('cento e vinte e cinco euros voo'), '125')
+  assert.equal(words2num('um bar com amigos'), '')
+})
+test('despesas simples', () => {
+
+  const u = parse('Uber 7,40 noite', P, now); assert.equal(u.sub, 'Uber noite'); assert.equal(u.io, 'out')
+  const c = parse('café 1,20 ontem na saudades', P, now); assert.equal(c.val, '1,20'); assert.equal(c.cat, 'Alimentação'); assert.equal(c.d, '2026-12-03'); assert.equal(c.desc, 'Café Saudade')
+  const b = parse('gastei dois euros no bar da MS', P, now); assert.equal(b.val, '2'); assert.equal(b.cat, 'Educação'); assert.equal(b.sub, 'Bar IMS'); assert.equal(b.desc, 'Bar IMS')
+})
+test('entrada é dinheiro recebido', () => {
+  const e = parse('entrada 120 mesada', P, now); assert.equal(e.io, 'in'); assert.equal(e.cat, 'Receitas'); assert.equal(e.desc, 'Mesada')
+  const e2 = parse('entrada de 15 euros', P, now); assert.equal(e2.io, 'in'); assert.equal(e2.val, '15')
+  const h = parse('o Henrique mandou-me 1 euro', P, now); assert.equal(h.io, 'in'); assert.equal(h.who, 'Henrique')
+})
+test('amigos com categoria', () => {
+  const a = parse('recebi 6 da Ana do jantar', P, now); assert.equal(a.io, 'in'); assert.equal(a.who, 'Ana'); assert.equal(a.cat, 'Alimentação')
+  const m = parse('mandei 3,72 ao Mota do uber', P, now); assert.equal(m.io, 'out'); assert.equal(m.who, 'Mota'); assert.equal(m.cat, 'Mobilidade')
+  const r = parse('Recebi seis euros das despesas que eu fiz no bar IM S', P, now); assert.equal(r.io, 'in'); assert.equal(r.val, '6'); assert.equal(r.desc, 'Reembolso Bar IMS')
+  const x = parse('mandei 5 à Ana', P, now); assert.equal(x.cat, 'Transferências & Grupo'); assert.equal(x.desc, 'Para Ana')
+})
+test('correções', () => {
+  const base = parse('Uber 7,40', P, now)
+  assert.equal(patch('afinal foram 10', base, P, now).val, '10')
+  assert.equal(patch('é entrada', base, P, now).io, 'in')
+  assert.equal(patch('foi à noite', base, P, now).sub, 'Uber noite')
+  assert.equal(patch('foi ontem', base, P, now).d, '2026-12-03')
+  assert.equal(patch('põe em lazer', base, P, now).cat, 'Lazer')
+  assert.ok(isCorrection('afinal foram 10', base)); assert.ok(!isCorrection('entrada 20 mesada', base)); assert.ok(isCorrection('é entrada', base)); assert.ok(!isCorrection('quanto gastei em uber?', base))
+})
+test('perguntas', () => {
+  const q = parseQuestion('Quanto gastei em Uber este mês?', now); assert.deepEqual(q.terms, ['uber']); assert.equal(q.from, '2026-12-01')
+  assert.equal(parseQuestion('qual o saldo das apostas', now).kind, 'apostas')
+  const n = parseQuestion('quanto gastei em refeições em novembro', now); assert.equal(n.from, '2026-11-01'); assert.equal(n.to, '2026-11-30')
+})

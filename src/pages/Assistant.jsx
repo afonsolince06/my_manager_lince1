@@ -1,0 +1,151 @@
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams, Link } from 'react-router-dom'
+import { useData, toRow, ls } from '../lib/store.jsx'
+import { parse, patch, isCorrection, looksQuestion, parseQuestion } from '../lib/parser.js'
+import { CATS, cat, catName } from '../lib/categories.js'
+import { efeito, summary } from '../lib/model.js'
+import { cents, eur, eurS, fmtD, norm, today } from '../lib/format.js'
+import { Icon, Seg, toast } from '../components/ui.jsx'
+
+const SUGS = ['Uber 7,40 noite', 'Café 1,20 Saudade', 'Entrada 120 mesada', 'Recebi 6 da Ana do jantar', 'Quanto gastei em Uber este mês?', 'Saldo das apostas?']
+const store = { get: () => { try { return JSON.parse(sessionStorage.getItem('chat') || '[]') } catch { return [] } }, set: v => { try { sessionStorage.setItem('chat', JSON.stringify(v.slice(-40))) } catch {} } }
+
+function Card ({ m, onChange, onAdd, onCancel, pessoas }) {
+  const o = m.o; const [edit, setEdit] = useState(false)
+  const set = (k, v) => onChange({ ...o, [k]: v, ...(k === 'cat' ? { sub: '' } : {}) })
+  const c = cents(o.val)
+  const subs = cat(o.cat).subs
+  if (m.state === 'added') return <div className="xcard done"><Icon n="check" s={18} /> Adicionado: {o.desc} <b className={'num ' + (o.io === 'in' ? 'pos' : '')}>{(o.io === 'in' ? '+' : '−') + eur(c)}</b></div>
+  if (m.state === 'cancelled') return <div className="xcard done muted">Cancelado: {o.desc}</div>
+  return (
+    <div className="xcard">
+      <div className="xc-top">
+        <span className="k">{o.io === 'in' ? 'Entrada (recebeste)' : 'Saída (gastaste)'}</span>
+        <button type="button" className="linkbtn" onClick={() => set('io', o.io === 'in' ? 'out' : 'in')}>trocar</button>
+      </div>
+      <div className="xc-main"><span className="xc-d">{o.desc || '—'}</span><b className={'num ' + (o.io === 'in' ? 'pos' : '')}>{c ? (o.io === 'in' ? '+' : '−') + eur(c) : 'falta o valor'}</b></div>
+      <div className="xc-meta">{catName(o.cat)}{o.sub ? ' › ' + o.sub : ''} · {o.d === today() ? 'hoje' : fmtD(o.d)} · {o.acc || 'conta?'}{o.who ? ' · ' + o.who : ''}</div>
+      {edit && (
+        <div className="xc-edit">
+          <Seg small value={o.io} onChange={v => set('io', v)} options={[['out', 'Saída'], ['in', 'Entrada']]} />
+          <div className="grid2">
+            <label className="field">Valor<input inputMode="decimal" value={o.val || ''} onChange={e => set('val', e.target.value)} /></label>
+            <label className="field">Data<input type="date" value={o.d} onChange={e => set('d', e.target.value)} /></label>
+          </div>
+          <label className="field">Descrição<input value={o.desc} onChange={e => set('desc', e.target.value)} /></label>
+          <div className="grid2">
+            <label className="field">Categoria<select value={o.cat} onChange={e => set('cat', e.target.value)}>{CATS.map(x => <option key={x.id} value={x.id}>{x.nome}</option>)}</select></label>
+            <label className="field">Conta<select value={o.acc || 'Outra'} onChange={e => set('acc', e.target.value)}>{['Revolut', 'Santander', 'MB Way', 'Dinheiro', 'Outra'].map(a => <option key={a}>{a}</option>)}</select></label>
+          </div>
+          {subs.length > 0 && <div className="chips">{subs.map(s => <button key={s} type="button" className="chip" aria-pressed={o.sub === s} onClick={() => set('sub', o.sub === s ? '' : s)}>{s}</button>)}</div>}
+          <label className="field">Pessoa<input list="ppl2" value={o.who || ''} placeholder="opcional" onChange={e => set('who', e.target.value)} /><datalist id="ppl2">{pessoas.map(p => <option key={p} value={p} />)}</datalist></label>
+        </div>
+      )}
+      <div className="xc-acts">
+        <button type="button" className="btn" onClick={onCancel}>Cancelar</button>
+        <button type="button" className="btn" onClick={() => setEdit(e => !e)}>{edit ? 'Fechar' : 'Editar'}</button>
+        <button type="button" className="btn primary" disabled={!c} onClick={onAdd}>Adicionar</button>
+      </div>
+    </div>
+  )
+}
+
+export default function Assistant () {
+  const D = useData()
+  const [sp, setSp] = useSearchParams()
+  const [msgs, setMsgsRaw] = useState(store.get)
+  const setMsgs = f => setMsgsRaw(ms => { const v = typeof f === 'function' ? f(ms) : f; store.set(v); return v })
+  const [text, setText] = useState('')
+  const [rec, setRec] = useState(null)
+  const end = useRef(null)
+  const ctx = { pessoas: D.pessoas, correcoes: D.correcoes }
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [msgs.length])
+  useEffect(() => { // vindo de "Completar" (atalho sem valor)
+    const id = +sp.get('inbox'); if (!id) return
+    const w = D.inboxWait.find(x => x.id === id); if (!w) return
+    setMsgs(ms => [...ms, { who: 'me', text: w.texto }, { who: 'card', o: { ...w.o, acc: w.o.acc || 'Outra' }, src: w.texto, inbox: id, state: 'pending' }])
+    sp.delete('inbox'); setSp(sp, { replace: true })
+  }, [sp, D.inboxWait])
+
+  const pendingIdx = () => { for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].who === 'card' && msgs[i].state !== 'replaced') return msgs[i].state === 'pending' ? i : -1; return -1 }
+  function answer (t) {
+    const q = parseQuestion(t)
+    const R = D.all.filter(r => r.estado !== 'no extrato' && r.fluxo2 !== 'interno' && (!q.from || (r.data >= q.from && r.data <= q.to)))
+    if (q.kind === 'apostas') { const s = summary(R); return `Apostas ${q.label}: depositaste ${eur(s.apostasDep)}, levantaste ${eur(s.apostasLev)}. Líquido ${eurS(s.apostas)}.` }
+    if (q.kind === 'resumo') { const s = summary(R); return `${q.label[0].toUpperCase() + q.label.slice(1)}: gastaste ${eur(s.gasto)}${s.cats[0] ? ` (mais em ${catName(s.cats[0].id)}, ${eur(s.cats[0].v)})` : ''}. Entrou ${eur(s.entrou)}. Apostas ${eurS(s.apostas)}.` }
+    const terms = q.terms.filter(w => !['saldo', 'apostas'].includes(w))
+    const pessoa = D.pessoas.find(p => terms.some(w => norm(p).startsWith(w)))
+    if (q.kind === 'pessoa' || (pessoa && terms.length === 1)) {
+      if (!pessoa) return 'Com quem? Ex.: «quanto me deve a Ana?»'
+      const P = R.filter(r => r.pessoa === pessoa); const net = P.reduce((s, r) => s + r.valor_c, 0)
+      return `Com ${pessoa} ${q.label}: ${net === 0 ? 'estão quites' : net > 0 ? `recebeste mais ${eur(net)} do que enviaste` : `enviaste mais ${eur(-net)} do que recebeste`} (${P.length} movimentos).`
+    }
+    if (!terms.length) { const s = summary(R); return q.io === 'in' ? `Entrou ${eur(s.entrou)} ${q.label}.` : `Gastaste ${eur(s.gasto)} ${q.label} (sem apostas nem amigos sem categoria).` }
+    const hit = R.filter(r => { const h = norm([r.descricao, r.pessoa, catName(r.categoria), r.categoria, r.subcategoria].join(' ')); return terms.some(w => h.includes(w)) })
+    if (!hit.length) return `Não encontrei movimentos com «${terms.join(' ')}» ${q.label}.`
+    const v = q.io === 'in' ? hit.filter(r => r.valor_c > 0).reduce((s, r) => s + r.valor_c, 0) : -hit.reduce((s, r) => s + efeito(r), 0)
+    const subs = {}; hit.forEach(r => { const k = r.subcategoria || r.descricao; subs[k] = (subs[k] || 0) - efeito(r) })
+    const parts = Object.entries(subs).filter(([, x]) => x).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, x]) => `${k} ${eur(x)}`).join(', ')
+    return `${q.io === 'in' ? 'Recebeste' : 'Gastaste'} ${eur(v)} em ${terms.join(' e ')} ${q.label} (${hit.length} movimentos${parts && Object.keys(subs).length > 1 ? ': ' + parts : ''}).`
+  }
+  function send (raw) {
+    const t = (raw ?? text).trim(); if (!t) return
+    setText('')
+    const pi = pendingIdx()
+    if (pi >= 0 && isCorrection(t, msgs[pi].o)) {
+      const o = patch(t, msgs[pi].o, ctx)
+      setMsgs(ms => [...ms, { who: 'me', text: t }, { ...ms[pi], o, src: ms[pi].src + ' · ' + t }].map((m, i) => (i === pi ? { ...m, state: 'replaced' } : m)))
+      return
+    }
+    if (looksQuestion(t)) { setMsgs(ms => [...ms, { who: 'me', text: t }, { who: 'bot', text: answer(t) }]); return }
+    const o = parse(t, ctx)
+    if (!o.acc) o.acc = ls.get('ultimaConta', 'Revolut')
+    setMsgs(ms => [...ms, { who: 'me', text: t }, { who: 'card', o, src: t, parsed: o.parsedDesc, state: 'pending' }])
+  }
+  async function add (i) {
+    const m = msgs[i]
+    try {
+      const row = await D.add(toRow(m.o, 'registo', m.src)); ls.set('ultimaConta', m.o.acc || 'Revolut')
+      if (m.inbox) D.markInbox(m.inbox)
+      if (m.parsed && (m.parsed !== m.o.desc || parse(m.src.split(' · ')[0], ctx).cat !== m.o.cat)) D.learn({ de: m.parsed.toLowerCase(), para: m.o.desc, categoria: m.o.cat, subcategoria: m.o.sub || '', sentido: m.o.io })
+      setMsgs(ms => ms.map((x, j) => (j === i ? { ...x, state: 'added', id: row.id } : x)))
+      toast('Registado.', async () => { await D.remove(row.id); setMsgs(ms => ms.map((x, j) => (j === i ? { ...x, state: 'cancelled' } : x))) })
+    } catch (e) { toast('Não foi possível guardar: ' + e.message) }
+  }
+  function mic () {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition
+    if (!SR) { toast('Usa o microfone do teclado do iPhone para ditar.'); return }
+    if (rec) { rec.stop(); return }
+    const r = new SR(); r.lang = 'pt-PT'; r.interimResults = true; r.continuous = false
+    r.onresult = e => setText(Array.from(e.results).map(x => x[0].transcript).join(' '))
+    r.onend = () => setRec(null); r.onerror = () => setRec(null)
+    r.start(); setRec(r)
+  }
+  const visible = msgs.filter(m => m.state !== 'replaced')
+  return (
+    <div className="chat-page">
+      <header className="top"><div className="top-r1"><h1 className="ptitle">Assistente</h1>{msgs.length > 0 && <button className="linkbtn" type="button" onClick={() => setMsgs([])}>Nova conversa</button>}</div></header>
+      <div className="chat">
+        {!visible.length && (
+          <div className="hello">
+            <p>Escreve ou dita o que gastaste ou recebeste. Mostro-te um cartão para confirmares antes de guardar. Também respondo a perguntas sobre as tuas contas.</p>
+            <p className="note">“Entrada” ou “recebi” = dinheiro que entra. Para corrigir, diz por exemplo “afinal foram 10”, “é entrada”, “foi ontem” ou “põe em Uber noite”.</p>
+            <div className="chips">{SUGS.map(s => <button key={s} type="button" className="chip" onClick={() => send(s)}>{s}</button>)}</div>
+          </div>
+        )}
+        {visible.map((m, k) => {
+          const i = msgs.indexOf(m)
+          if (m.who === 'me') return <div key={k} className="bub me">{m.text}</div>
+          if (m.who === 'bot') return <div key={k} className="bub bot">{m.text}</div>
+          return <Card key={k} m={m} pessoas={D.pessoas} onChange={o => setMsgs(ms => ms.map((x, j) => (j === i ? { ...x, o } : x)))} onAdd={() => add(i)} onCancel={() => setMsgs(ms => ms.map((x, j) => (j === i ? { ...x, state: 'cancelled' } : x)))} />
+        })}
+        <div ref={end} />
+      </div>
+      <form className="composer" onSubmit={e => { e.preventDefault(); send() }}>
+        <input value={text} enterKeyHint="send" placeholder="Ex.: Uber 7,40 noite" aria-label="Mensagem" onChange={e => setText(e.target.value)} />
+        <button type="button" className={'ibtn' + (rec ? ' rec' : '')} aria-label={rec ? 'Parar' : 'Ditar'} onClick={mic}><Icon n="mic" /></button>
+        <button type="submit" className="ibtn primary" aria-label="Enviar" disabled={!text.trim()}><Icon n="send" /></button>
+      </form>
+    </div>
+  )
+}
