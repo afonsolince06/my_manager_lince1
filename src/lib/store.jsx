@@ -24,6 +24,7 @@ export function toRow (o, origem = 'registo', texto = '') {
 export function DataProvider ({ children }) {
   const [rows, setRows] = useState(null)
   const [saldos, setSaldos] = useState([])
+  const [reais, setReais] = useState([])
   const [correcoes, setCorrecoes] = useState([])
   const [inboxWait, setInboxWait] = useState([])
   const [error, setError] = useState('')
@@ -40,8 +41,8 @@ export function DataProvider ({ children }) {
       all.push(...data); if (data.length < 1000) break
     }
     setRows(all)
-    const [s, c] = await Promise.all([supa.from('saldos').select('*'), supa.from('correcoes').select('*')])
-    setSaldos(s.data || []); setCorrecoes(c.data || [])
+    const [s, c, sr] = await Promise.all([supa.from('saldos').select('*'), supa.from('correcoes').select('*'), supa.from('saldos_reais').select('*').order('quando')])
+    setSaldos(s.data || []); setCorrecoes(c.data || []); setReais(sr.data || [])
   }, [])
 
   // caixa do atalho do iPhone: o que chega com valor entra logo (por confirmar); sem valor fica à espera
@@ -77,16 +78,18 @@ export function DataProvider ({ children }) {
     const doMes = rec.rows.filter(r => monthOf(r.data) === m && inConta(r))
     return {
       loading: rows === null, error, all: rec.rows, fimExtrato: rec.fimExtrato, months: mList, month: m, setMonth, conta, setConta, contas, pessoas,
-      doMes, saldos, correcoes, inboxWait, setInboxWait, reload: load,
+      doMes, saldos, reais, correcoes, inboxWait, setInboxWait, reload: load,
       importInbox: () => importInbox(pessoas, correcoes),
       async add (row) { const { data, error } = await supa.from('movimentos').insert(row).select().single(); if (error) throw error; setRows(rs => [data, ...rs]); return data },
       async update (id, patch) { const { data, error } = await supa.from('movimentos').update({ ...patch, editado: new Date().toISOString() }).eq('id', id).select().single(); if (error) throw error; setRows(rs => rs.map(r => (r.id === id ? data : r))); return data },
       async updateMany (ids, patch) { const { error } = await supa.from('movimentos').update({ ...patch, editado: new Date().toISOString() }).in('id', ids); if (error) throw error; setRows(rs => rs.map(r => (ids.includes(r.id) ? { ...r, ...patch } : r))) },
       async remove (id) { const { error } = await supa.from('movimentos').delete().eq('id', id); if (error) throw error; setRows(rs => rs.filter(r => r.id !== id)) },
       async learn (c) { if (!c.de) return; await supa.from('correcoes').upsert({ ...c, quando: new Date().toISOString() }); setCorrecoes(cs => [c, ...cs.filter(x => x.de !== c.de)]) },
+      async addSaldo (conta, valor_c) { const { data, error } = await supa.from('saldos_reais').insert({ conta, valor_c }).select().single(); if (error) throw error; setReais(rs => [...rs, data]); return data },
+      async removeSaldo (id) { const { error } = await supa.from('saldos_reais').delete().eq('id', id); if (error) throw error; setReais(rs => rs.filter(r => r.id !== id)) },
       async markInbox (id) { await supa.from('registos_inbox').update({ processado: true }).eq('id', id); setInboxWait(w => w.filter(x => x.id !== id)) }
     }
-  }, [rows, saldos, correcoes, inboxWait, month, conta, error, load, importInbox])
+  }, [rows, saldos, reais, correcoes, inboxWait, month, conta, error, load, importInbox])
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>
 }

@@ -1,0 +1,24 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { accountSeries, lastCheck, parseSaldo } from './balance.js'
+const sal = [{ conta: 'Revolut', inicio: '2026-11-01', fim: '2026-11-27', abertura_c: 1000, fecho_c: 1500 }]
+const all = [
+  { conta: 'Revolut', data: '2026-11-10', valor_c: 700, origem: 'extrato' },
+  { conta: 'Revolut', data: '2026-11-20', valor_c: -200, origem: 'extrato' },
+  { conta: 'Revolut', data: '2026-11-20', valor_c: -200, origem: 'registo', estado: 'no extrato' },
+  { conta: 'Revolut', data: '2026-11-25', valor_c: -999, origem: 'registo', estado: 'sem par' },
+  { conta: 'Revolut', data: '2026-12-02', valor_c: -300, origem: 'registo', estado: 'confirmado' }
+]
+test('saldo dia a dia a partir do extrato e dos registos', () => {
+  const s = accountSeries(all, sal, [], 'Revolut', '2026-11-01', '2026-12-03')
+  const at = d => s.find(p => p.d === d).v
+  assert.equal(at('2026-11-09'), 1000); assert.equal(at('2026-11-10'), 1700); assert.equal(at('2026-11-27'), 1500)
+  assert.equal(at('2026-12-02'), 1200); assert.ok(s.find(p => p.d === '2026-12-03').estimado)
+})
+test('saldo escrito por ti manda e mostra a diferença', () => {
+  const reais = [{ id: 1, conta: 'Revolut', quando: '2026-12-03T10:00:00Z', valor_c: 1100 }]
+  const s = accountSeries(all, sal, reais, 'Revolut', '2026-12-01', '2026-12-04')
+  assert.equal(s[2].v, 1100); assert.equal(s[1].v, 1200); assert.equal(s[0].v, 1500); assert.equal(s[3].v, 1100)
+  assert.equal(lastCheck(all, sal, reais, 'Revolut').diff, -100)
+})
+test('parseSaldo', () => { assert.equal(parseSaldo('1.234,56'), 123456); assert.equal(parseSaldo('0'), 0); assert.equal(parseSaldo('-3,2'), -320); assert.equal(parseSaldo('abc'), null) })

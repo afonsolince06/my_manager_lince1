@@ -7,6 +7,7 @@ import { eur, eurS, fmtD, today, monthOf } from '../lib/format.js'
 import { Section, Money, Icon, Avatar } from '../components/ui.jsx'
 import { TxList } from '../components/Tx.jsx'
 import TopBar from '../components/TopBar.jsx'
+import Balance from '../components/Balance.jsx'
 
 export default function Home () {
   const D = useData(); const nav = useNavigate()
@@ -64,6 +65,8 @@ export default function Home () {
         {verApostas && S.apostas >= 0 && apostasR.length > 0 && <p className="note">Nas apostas deste mês estás a ganhar {eur(S.apostas)}, por isso não há perda para mostrar.</p>}
         {perdaAp > 0 && <p className="note">Com as apostas, saíram {eur(totBars)} este mês. O "Gastaste" lá em cima continua sem apostas.</p>}
       </Section>
+
+      <Balance />
 
       {sald.length > 0 && (
         <Section id="saldo" title="Como mudou o teu saldo">

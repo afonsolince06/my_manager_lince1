@@ -1,0 +1,67 @@
+// Saldo por conta, dia a dia. Âncoras: saldos dos extratos (abertura/fecho) e os saldos que escreves no site.
+// Entre âncoras soma os movimentos: até ao fim do extrato usa só o extrato; depois usa os teus registos.
+import { isoDay } from './format.js'
+
+const addDays = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return isoDay(x) }
+const belongs = (r, conta) => r.conta === conta || (conta === 'Santander' && r.conta === 'MB Way')
+export const BAL_SKIP = new Set(['MB Way', 'Outra'])
+
+export function balanceContas (all, saldos, reais) {
+  const s = new Set([...saldos.map(x => x.conta), ...reais.map(x => x.conta)])
+  for (const r of all) if (r.origem === 'extrato') s.add(r.conta)
+  return [...s].filter(c => c && !BAL_SKIP.has(c)).sort((a, b) => (a === 'Santander' ? -1 : b === 'Santander' ? 1 : a.localeCompare(b)))
+}
+
+/** série de uma conta entre from e to (inclusive): [{d, v, fonte}] — v = saldo ao fim do dia */
+export function accountSeries (all, saldos, reais, conta, from, to) {
+  const st = saldos.filter(s => s.conta === conta)
+  const fimExt = st.reduce((m, s) => (s.fim > m ? s.fim : m), '')
+  const flow = {}
+  for (const r of all) {
+    if (!belongs(r, conta) || r.estado === 'no extrato') continue
+    const ext = r.origem === 'extrato'
+    if (r.data <= fimExt ? !ext : false) continue // dentro do extrato manda o extrato
+    flow[r.data] = (flow[r.data] || 0) + r.valor_c
+  }
+  // âncoras: saldo ao fim do dia d
+  const anc = []
+  for (const s of st) { anc.push({ d: addDays(s.inicio, -1), v: s.abertura_c, fonte: 'extrato' }); anc.push({ d: s.fim, v: s.fecho_c, fonte: 'extrato' }) }
+  for (const x of reais.filter(x => x.conta === conta)) anc.push({ d: isoDay(new Date(x.quando)), v: Number(x.valor_c), fonte: 'tu', id: x.id, quando: x.quando })
+  // no mesmo dia, o que escreveste ganha ao extrato e o mais recente ganha
+  anc.sort((a, b) => a.d.localeCompare(b.d) || (a.fonte === b.fonte ? (a.quando || '').localeCompare(b.quando || '') : a.fonte === 'tu' ? 1 : -1))
+  const byDay = {}; for (const a of anc) byDay[a.d] = a
+  const A = Object.values(byDay).sort((a, b) => a.d.localeCompare(b.d))
+  if (!A.length) return null
+  const out = []
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    let prev = null, next = null
+    for (const a of A) { if (a.d <= d) prev = a; else { next = a; break } }
+    let v
+    if (prev) { v = prev.v; for (let x = addDays(prev.d, 1); x <= d; x = addDays(x, 1)) v += flow[x] || 0 } else { v = next.v; for (let x = addDays(d, 1); x <= next.d; x = addDays(x, 1)) v -= flow[x] || 0 }
+    out.push({ d, v, ancora: byDay[d]?.fonte || null, estimado: !A.some(a => a.d >= d) })
+  }
+  return out
+}
+
+/** diferença entre o saldo que escreveste e o que as contas davam (movimentos que faltam registar) */
+export function lastCheck (all, saldos, reais, conta) {
+  const mine = reais.filter(x => x.conta === conta).sort((a, b) => a.quando.localeCompare(b.quando))
+  const last = mine[mine.length - 1]; if (!last) return null
+  const d = isoDay(new Date(last.quando))
+  const others = reais.filter(x => x.id !== last.id)
+  const s = accountSeries(all, saldos, others, conta, d, d)
+  if (!s) return { last, diff: null }
+  return { last, diff: Number(last.valor_c) - s[0].v }
+}
+
+export function totalSeries (series) {
+  const S = series.filter(Boolean); if (!S.length) return []
+  return S[0].map((p, i) => ({ d: p.d, v: S.reduce((t, s) => t + s[i].v, 0), ancora: S.some(s => s[i].ancora) ? 'x' : null, estimado: S.some(s => s[i].estimado) }))
+}
+
+// "1.234,56" | "-3,2" | "0" -> cêntimos (aceita 0 e negativos)
+export function parseSaldo (v) {
+  const s = String(v ?? '').replace(/\s|€/g, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.')
+  if (!/^-?\d+(\.\d{1,2})?$/.test(s)) return null
+  return Math.round(Number(s) * 100)
+}
