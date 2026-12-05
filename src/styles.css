@@ -235,3 +235,25 @@ a{color:inherit;text-decoration:none}
 .row2{display:flex;gap:10px}
 .row2 .btn{flex:1}
 .cmp{font-weight:600}
+.tasks{list-style:none;margin:6px 0 0;padding:0}
+.task{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.task:first-child{border-top:0}
+.chk{flex:none;width:28px;height:28px;border-radius:9px;border:2px solid var(--ink-3);background:none;display:grid;place-items:center;color:var(--accent-ink);padding:0}
+.chk[aria-pressed="true"]{background:var(--accent);border-color:var(--accent)}
+.t-t{flex:1;min-width:0;display:grid;gap:1px}
+.t-t small{color:var(--ink-3);font-size:.76rem}
+.task.done .t-t{color:var(--ink-3);text-decoration:line-through}
+.ibtn.sm{width:36px;height:36px;min-height:36px}
+.t-add{display:flex;gap:8px}
+.t-add input{flex:1;min-width:0;background:var(--card-2);border:0;border-radius:14px;padding:10px 14px;min-height:46px;color:var(--ink)}
+.ag-day h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3);margin:14px 0 4px}
+.ag-day:first-child h3{margin-top:0}
+.ag{list-style:none;margin:0;padding:0}
+.ag li{display:flex;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
+.ag li:first-child{border-top:0}
+.ag-h{flex:none;width:62px;color:var(--ink-2);font-size:.86rem;font-variant-numeric:tabular-nums}
+.ag-t{display:grid;min-width:0}
+.ag-t small{color:var(--ink-3);font-size:.76rem}
+.days{display:flex;gap:6px;margin-bottom:6px}
+.days .chip{flex:1;padding:0;min-width:0}
+.sub-h.neg{color:var(--neg)}

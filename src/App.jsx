@@ -10,6 +10,7 @@ import { Friends, Person } from './pages/Friends.jsx'
 import Category from './pages/Category.jsx'
 import Assistant from './pages/Assistant.jsx'
 import More from './pages/More.jsx'
+import Day from './pages/Day.jsx'
 
 function useTheme () {
   const [t, setT] = useState(() => ls.get('tema', 'auto'))
@@ -43,13 +44,14 @@ function Shell ({ theme, setTheme }) {
           <Route path="/amigos" element={<Friends />} />
           <Route path="/amigos/:nome" element={<Person />} />
           <Route path="/categoria/:id" element={<Category />} />
+          <Route path="/dia" element={<Day />} />
           <Route path="/assistente" element={<Assistant />} />
           <Route path="/mais" element={<More theme={theme} setTheme={setTheme} />} />
           <Route path="*" element={<Home />} />
         </Routes>
       </main>
       <nav className="tabs" aria-label="Secções">
-        {[['/', 'home', 'Início'], ['/movimentos', 'list', 'Movimentos'], ['/amigos', 'users', 'Amigos'], ['/assistente', 'chat', 'Assistente']].map(([to, ic, l]) => (
+        {[['/', 'home', 'Início'], ['/dia', 'cal', 'Dia'], ['/movimentos', 'list', 'Movimentos'], ['/amigos', 'users', 'Amigos'], ['/assistente', 'chat', 'Assistente']].map(([to, ic, l]) => (
           <NavLink key={to} to={to} end={to === '/'}><Icon n={ic} s={22} /><span>{l}</span></NavLink>
         ))}
       </nav>

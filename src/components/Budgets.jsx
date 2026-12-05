@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useData } from '../lib/store.jsx'
-import { events, score, monthStatus, budgetName, PTS } from '../lib/game.js'
+import { monthStatus, budgetName, PTS } from '../lib/game.js'
+import GameCard from './Game.jsx'
 import { SPEND_CATS, cat, catName } from '../lib/categories.js'
 import { eur, eurS, fmtD, today, monthOf, cents } from '../lib/format.js'
 import { Section, Sheet, toast } from './ui.jsx'
@@ -9,30 +10,23 @@ import { Section, Sheet, toast } from './ui.jsx'
 export default function Budgets () {
   const D = useData(); const nav = useNavigate()
   const [edit, setEdit] = useState(false)
-  const [hist, setHist] = useState(false)
   const t = today()
   // o jogo usa todas as contas, mesmo com um filtro de conta ligado
   const all = useMemo(() => D.all.filter(r => r.estado !== 'no extrato'), [D.all])
   const B = D.orcamentos
-  const ev = useMemo(() => events(all, B, t), [all, B, t])
-  const S = score(ev)
   const m = D.month
   const isNow = m === monthOf(t)
   const rows = B.filter(b => b.desde <= m || isNow).map(b => ({ b, s: monthStatus(all, b, m, t) }))
   const emJogo = rows.length ? rows.filter(x => x.s.gasto <= x.s.limite).length : 0
 
   return (
-    <Section id="orc" title="Orçamentos" right={B.length ? `${S.pontos} pts` : ''}>
+    <Section id="orc" title="Orçamentos">
       {!B.length && <>
         <p className="note" style={{ marginTop: 0 }}>Define quanto queres gastar por mês em cada categoria. Cada semana dentro do limite dá +{PTS.semana} ponto e cada semana acima tira {Math.abs(PTS.semanaFalha)}. No fim do mês, cumprir dá +{PTS.mes}, e se gastares menos de 80 % do limite ganhas mais +{PTS.mesFolga}. Um mês com todos os orçamentos cumpridos dá +{PTS.perfeito}.</p>
         <button className="btn primary" type="button" style={{ width: '100%', marginTop: 12 }} onClick={() => setEdit(true)}>Definir orçamentos</button>
       </>}
       {B.length > 0 && <>
-        <button type="button" className="game" onClick={() => setHist(true)}>
-          <span className="g-lvl">{S.nivel}</span>
-          <span className="g-t"><b>{S.nome}</b><small>{S.pontos} pontos · faltam {Math.max(0, S.base + S.need - Math.max(0, S.pontos))} para o nível {S.nivel + 1}</small><span className="track"><i style={{ width: S.prog * 100 + '%' }} /></span></span>
-          {S.seq > 0 && <span className="g-seq" title="semanas seguidas dentro do orçamento">🔥 {S.seq}</span>}
-        </button>
+        <GameCard />
         <ul className="bars budg">
           {rows.map(({ b, s }) => {
             const pct = s.gasto / s.limite, over = s.gasto > s.limite, behind = !over && s.gasto > s.ritmo
@@ -50,11 +44,7 @@ export default function Budgets () {
         <button className="btn" type="button" style={{ width: '100%', marginTop: 12 }} onClick={() => setEdit(true)}>Editar orçamentos</button>
       </>}
       {edit && <BudgetSheet onClose={() => setEdit(false)} />}
-      {hist && <Sheet title="Os teus pontos" onClose={() => setHist(false)}>
-        <p className="note" style={{ marginTop: 0 }}>Nível {S.nivel}, {S.nome}. As semanas contam de segunda a domingo e só entram quando terminam.</p>
-        {!ev.length && <p className="empty">Ainda não fechou nenhuma semana. A primeira conta no domingo.</p>}
-        <ul className="kv">{ev.map((e, i) => <li key={i}><span><span>{e.tipo === 'perfeito' ? 'Mês perfeito' : `${e.tipo === 'semana' ? 'Semana até ' + fmtD(e.d) : 'Mês de ' + fmtD(e.d).split(' ')[1]} · ${budgetName(e.b, catName)}`}{e.gasto != null && <small> · {eur(e.gasto)} de {eur(e.limite)}</small>}</span></span><b className={'num ' + (e.pts > 0 ? 'pos' : 'neg')}>{e.pts > 0 ? '+' : ''}{e.pts}</b></li>)}</ul>
-      </Sheet>}
+
     </Section>
   )
 }
