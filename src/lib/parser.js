@@ -50,7 +50,7 @@ export function words2num (t) {
 }
 export function fixDictation (t) { let s = t; for (const [re, to] of FIXES) s = s.replace(re, to); return s }
 
-const IN_RE = /\b(recebi|recebido|recebeu|entrada|entrou|devolveu|devolveram|devolvido|me mandou|mandou-me|mandaram-me|me pagou|pagou-me|pagaram-me|ganhei|levantei|levantamento|reembols\w*)\b/i
+const IN_RE = /\b(recebi|recebido|recebeu|entrada|entrou|devolveu|devolveram|devolvido|me mandou|mandou-me|mandou|mandaram|mandaram-me|me pagou|pagou-me|pagaram-me|ganhei|levantei|levantamento|reembols\w*)\b/i
 const OUT_RE = /\b(sa[ií]da|gastei|paguei|despesa de|comprei|depositei|dep[oó]sito|enviei|mandei|transferi)\b/i
 const REEMB_RE = /\b(despesas?|paguei|pagar|que (eu )?fiz|por (ele|ela|eles|elas|mim)|parte|devolveu|devolveram|reembols\w*)\b/i
 export const ACCS = ['Revolut', 'Santander', 'MB Way', 'Dinheiro']
@@ -96,6 +96,8 @@ export function parse (text, ctx = {}, now = new Date()) {
   const pw = t.match(/(?:^|\s)(?:para o|para a|para|pro|pra|ao|à|do|da|de|pelo|pela)\s+([A-ZÀ-Ú][a-zà-ú]+)/)
   if (pm) o.who = pm
   else if (pw && !KW.some(([re]) => re.test(pw[1])) && !ACCS.some(a => norm(a) === norm(pw[1])) && !/^(Lisboa|Porto|Nova|Bar)$/.test(pw[1])) o.who = pw[1]
+  // amigo + apostas: por defeito é dinheiro dele que apostas por ele; "entre amigos"/"apostámos" = aposta entre vocês
+  if (o.who && o.cat === 'Apostas & Jogo') o.sub = /\b(entre amigos|apost[aá]mos|aposta com|perdi|ganhei)\b/i.test(t) ? 'Entre amigos' : 'Por conta de amigo'
   // dinheiro de/para amigos: se diz para quê, fica nessa categoria (ex.: amigo pagou-me o Uber -> desconta em Mobilidade)
   if (!o.cat) o.cat = o.who ? 'Transferências & Grupo' : (o.io === 'in' ? 'Receitas' : 'Outros / Por Rever')
   const reemb = o.io === 'in' && REEMB_RE.test(t)

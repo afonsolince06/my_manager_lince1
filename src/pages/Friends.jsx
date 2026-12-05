@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import { useData } from '../lib/store.jsx'
-import { people } from '../lib/model.js'
+import { people, porConta } from '../lib/model.js'
 import { catName, cat } from '../lib/categories.js'
 import { eur, eurS } from '../lib/format.js'
 import { Avatar, Icon, Money } from '../components/ui.jsx'
@@ -19,6 +19,7 @@ export function Friends () {
   const withP = R.filter(r => r.pessoa)
   const semCat = withP.filter(r => r.categoria === 'Transferências & Grupo').length
   const cats = byCat(withP)
+  const pc = porConta(D.all.filter(r => r.estado !== 'no extrato'))
   return (
     <>
       <TopBar />
@@ -33,6 +34,10 @@ export function Friends () {
       </section>
       {cats.length > 0 && <section className="card"><div className="ch"><h2>Para que foi</h2></div>
         <ul className="kv">{cats.map(c => <li key={c.k}><span><span className="dot" style={{ background: cat(c.id).cor }} /> {c.id === 'Transferências & Grupo' ? 'Sem categoria' : catName(c.id)}{c.sub ? ' › ' + c.sub : ''} <small>· {c.n}</small></span><b className={'num ' + (c.v > 0 ? 'pos' : '')}>{eurS(c.v)}</b></li>)}</ul></section>}
+      {pc.length > 0 && <section className="card"><div className="ch"><h2>Apostas por conta de amigos</h2><span className="hint">desde sempre</span></div>
+        <ul className="plist">{pc.map(p => { const d = p.mandou - p.pagaste; return <li key={p.nome}><Link to={'/amigos/' + encodeURIComponent(p.nome)}><Avatar name={p.nome} /><span className="p-t"><span>{p.nome}</span><small>{['mandou-te ' + eur(p.mandou), p.pagaste && 'pagaste-lhe ' + eur(p.pagaste)].filter(Boolean).join(' · ')}</small></span><b className={'num ' + (d > 0 ? 'pos' : '')}>{eurS(d)}</b><Icon n="chev" s={16} /></Link></li> })}</ul>
+        <p className="note">Dinheiro que te mandaram para apostares por eles. Já conta nas tuas Apostas, porque passou pela tua Betclic ou Betano. Positivo quer dizer que recebeste mais do que lhe pagaste.</p>
+      </section>}
       <section className="card">
         <ul className="plist">{ps.map(p => { const net = p.rec - p.env; return <li key={p.nome}><Link to={'/amigos/' + encodeURIComponent(p.nome)}><Avatar name={p.nome} /><span className="p-t"><span>{p.nome}</span><small>{[p.env && 'enviaste ' + eur(p.env), p.rec && 'recebeste ' + eur(p.rec)].filter(Boolean).join(' · ')}</small></span><b className={'num ' + (net > 0 ? 'pos' : '')}>{eurS(net)}</b><Icon n="chev" s={16} /></Link></li> })}</ul>
         {!ps.length && <p className="empty">Sem dinheiro com amigos neste mês.</p>}

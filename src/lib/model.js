@@ -1,4 +1,4 @@
-import { cat, fluxoOf } from './categories.js'
+import { cat, fluxoOf, isPorConta } from './categories.js'
 import { monthOf } from './format.js'
 
 // efeito real de um movimento (o finlab guarda em impacto_c a parte já devolvida/partilhada)
@@ -45,6 +45,9 @@ export function summary (R) {
     apostasDep: -sum(apostas, r => r.valor_c < 0, r => r.valor_c),
     apostasLev: sum(apostas, r => r.valor_c > 0, r => r.valor_c),
     amigos: sum(amigos, undefined, r => r.valor_c),
+    // dinheiro de amigos que passou pelas tuas apostas (já está incluído em "apostas")
+    apostasAmigos: sum(apostas, isPorConta, r => r.valor_c),
+    apostasAmigosN: apostas.filter(isPorConta).length,
     amigosN: amigos.length,
     cats
   }
@@ -65,3 +68,16 @@ export function people (R) {
   return Object.values(m).sort((a, b) => (b.env + b.rec) - (a.env + a.rec))
 }
 export { cat }
+
+// apostas feitas por conta de amigos: quanto cada um te mandou e quanto lhe pagaste
+export function porConta (R) {
+  const m = {}
+  for (const r of R) {
+    if (!isPorConta(r)) continue
+    const k = r.pessoa || 'Sem nome'
+    const o = (m[k] ||= { nome: k, mandou: 0, pagaste: 0, R: [] })
+    if (r.valor_c > 0) o.mandou += r.valor_c; else o.pagaste -= r.valor_c
+    o.R.push(r)
+  }
+  return Object.values(m).sort((a, b) => b.R[b.R.length - 1].data.localeCompare(a.R[a.R.length - 1].data))
+}

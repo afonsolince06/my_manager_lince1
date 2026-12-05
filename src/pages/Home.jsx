@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useData } from '../lib/store.jsx'
+import { useData, ls } from '../lib/store.jsx'
 import { summary, people, efeito } from '../lib/model.js'
 import { cat, catName } from '../lib/categories.js'
 import { eur, eurS, fmtD, today, monthOf } from '../lib/format.js'
@@ -15,7 +16,14 @@ export default function Home () {
   const days = Math.max(1, +lastDay.slice(8, 10))
   const porConfirmar = D.all.filter(r => r.estado === 'por confirmar')
   const ppl = people(R).slice(0, 5)
-  const max = S.cats[0]?.v || 1
+  const [verApostas, setVerApostas] = useState(() => ls.get('barsApostas', false))
+  const togApostas = () => setVerApostas(v => { ls.set('barsApostas', !v); return !v })
+  const apostasR = R.filter(r => r.fluxo2 === 'apostas')
+  const perdaAp = verApostas && S.apostas < 0 ? -S.apostas : 0
+  const bars = perdaAp ? [...S.cats, { id: 'Apostas & Jogo', v: perdaAp, R: apostasR, aposta: true }].sort((a, b) => b.v - a.v) : S.cats
+  const totBars = S.gasto + perdaAp
+  const max = bars[0]?.v || 1
+  const amigosNet = people(R).reduce((s, p) => s + p.rec - p.env, 0)
   const sald = D.saldos.filter(s => s.inicio.slice(0, 7) === D.month && (!D.conta || s.conta === D.conta))
   return (
     <>
@@ -27,7 +35,7 @@ export default function Home () {
         <div className="trio">
           <Link to="/movimentos?f=receitas"><span>Entrou</span><b className="num">{eur(S.entrou)}</b></Link>
           <Link to="/movimentos?f=apostas"><span>Apostas</span><b className={'num ' + (S.apostas > 0 ? 'pos' : S.apostas < 0 ? 'neg' : '')}>{eurS(S.apostas)}</b></Link>
-          <Link to="/amigos"><span>Amigos</span><b className={'num ' + (S.amigos > 0 ? 'pos' : '')}>{eurS(S.amigos)}</b></Link>
+          <Link to="/amigos"><span>Amigos</span><b className={'num ' + (amigosNet > 0 ? 'pos' : '')}>{eurS(amigosNet)}</b></Link>
         </div>
       </section>
 
@@ -39,19 +47,22 @@ export default function Home () {
         </Section>
       )}
 
-      <Section id="cats" title="Para onde foi o dinheiro" right={S.cats.length ? eur(S.gasto) : ''}>
-        {!S.cats.length && <p className="empty">Sem gastos neste mês.</p>}
+      <Section id="cats" title="Para onde foi o dinheiro" right={bars.length ? eur(totBars) : ''}>
+        <div className="chips"><button type="button" className="chip" aria-pressed={verApostas} onClick={togApostas}>{verApostas ? '✓ ' : ''}Mostrar apostas</button></div>
+        {!bars.length && <p className="empty">Sem gastos neste mês.</p>}
         <ul className="bars">
-          {S.cats.map(c => (
+          {bars.map(c => (
             <li key={c.id}>
-              <button type="button" onClick={() => nav('/categoria/' + encodeURIComponent(c.id))}>
-                <span className="b-t"><span className="b-n">{catName(c.id)}</span><span className="b-v num">{eur(c.v)}</span><Icon n="chev" s={16} /></span>
+              <button type="button" onClick={() => nav(c.aposta ? '/movimentos?f=apostas' : '/categoria/' + encodeURIComponent(c.id))}>
+                <span className="b-t"><span className="b-n">{c.aposta ? 'Apostas (perdeste)' : catName(c.id)}</span><span className="b-v num">{eur(c.v)}</span><Icon n="chev" s={16} /></span>
                 <span className="track"><i style={{ width: Math.max(2, c.v / max * 100) + '%', background: cat(c.id).cor }} /></span>
-                <span className="b-s">{Math.round(c.v / (S.gasto || 1) * 100)}% · {c.R.length} {c.R.length === 1 ? 'movimento' : 'movimentos'}</span>
+                <span className="b-s">{Math.round(c.v / (totBars || 1) * 100)}% · {c.R.length} {c.R.length === 1 ? 'movimento' : 'movimentos'}{c.aposta && S.apostasAmigosN ? ` · inclui ${eurS(S.apostasAmigos)} de amigos` : ''}</span>
               </button>
             </li>
           ))}
         </ul>
+        {verApostas && S.apostas >= 0 && apostasR.length > 0 && <p className="note">Nas apostas deste mês estás a ganhar {eur(S.apostas)}, por isso não há perda para mostrar.</p>}
+        {perdaAp > 0 && <p className="note">Com as apostas, saíram {eur(totBars)} este mês. O "Gastaste" lá em cima continua sem apostas.</p>}
       </Section>
 
       {sald.length > 0 && (

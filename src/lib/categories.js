@@ -11,7 +11,7 @@ export const CATS = [
   { id: 'Compras', nome: 'Compras', cor: '#7aa6c2', subs: ['Roupa', 'Tecnologia'] },
   { id: 'Outros / Por Rever', nome: 'Outros', cor: '#8a8784', subs: [] },
   // fluxos que não são gasto
-  { id: 'Apostas & Jogo', nome: 'Apostas', cor: '#c0841a', subs: ['Betclic', 'Betano', 'Entre amigos'], fluxo: 'apostas' },
+  { id: 'Apostas & Jogo', nome: 'Apostas', cor: '#c0841a', subs: ['Betclic', 'Betano', 'Por conta de amigo', 'Entre amigos'], fluxo: 'apostas' },
   { id: 'Transferências & Grupo', nome: 'Amigos (sem categoria)', cor: '#a3a3a3', subs: [], fluxo: 'amigos' },
   { id: 'Poupança & Transferências Internas', nome: 'Poupança & entre contas', cor: '#6b6b6b', subs: [], fluxo: 'interno' },
   { id: 'Receitas', nome: 'Receitas', cor: '#86d993', subs: ['Mesada', 'Trabalho', 'Outros'], fluxo: 'receitas' }
@@ -22,3 +22,7 @@ export const catName = id => cat(id).nome
 export const isSpend = id => !cat(id).fluxo
 export const SPEND_CATS = CATS.filter(c => !c.fluxo)
 export const fluxoOf = id => cat(id).fluxo || 'gasto'
+
+// aposta feita na tua conta com dinheiro de um amigo (ele manda, tu apostas, se ganhar devolves)
+export const POR_CONTA = 'Por conta de amigo'
+export const isPorConta = r => r.categoria === 'Apostas & Jogo' && r.subcategoria === POR_CONTA

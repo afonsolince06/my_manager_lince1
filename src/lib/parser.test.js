@@ -40,3 +40,9 @@ test('perguntas', () => {
   assert.equal(parseQuestion('qual o saldo das apostas', now).kind, 'apostas')
   const n = parseQuestion('quanto gastei em refeições em novembro', now); assert.equal(n.from, '2026-11-01'); assert.equal(n.to, '2026-11-30')
 })
+test('apostas por conta de amigo', () => {
+  const h = parse('Entrada 1€ Henrique apostas', P, now); assert.equal(h.io, 'in'); assert.equal(h.cat, 'Apostas & Jogo'); assert.equal(h.sub, 'Por conta de amigo'); assert.equal(h.who, 'Henrique')
+  const d = parse('o Henrique mandou 1 euro para apostar na betclic', P, now); assert.equal(d.sub, 'Por conta de amigo'); assert.equal(d.io, 'in')
+  const e = parse('mandei 2 à Ana da aposta entre amigos', P, now); assert.equal(e.sub, 'Entre amigos'); assert.equal(e.io, 'out')
+  assert.equal(parse('betclic 5', P, now).sub, 'Betclic')
+})
