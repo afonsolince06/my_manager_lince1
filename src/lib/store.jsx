@@ -25,6 +25,7 @@ export function DataProvider ({ children }) {
   const [rows, setRows] = useState(null)
   const [saldos, setSaldos] = useState([])
   const [reais, setReais] = useState([])
+  const [orc, setOrc] = useState([])
   const [correcoes, setCorrecoes] = useState([])
   const [inboxWait, setInboxWait] = useState([])
   const [error, setError] = useState('')
@@ -41,8 +42,8 @@ export function DataProvider ({ children }) {
       all.push(...data); if (data.length < 1000) break
     }
     setRows(all)
-    const [s, c, sr] = await Promise.all([supa.from('saldos').select('*'), supa.from('correcoes').select('*'), supa.from('saldos_reais').select('*').order('quando')])
-    setSaldos(s.data || []); setCorrecoes(c.data || []); setReais(sr.data || [])
+    const [s, c, sr, o] = await Promise.all([supa.from('saldos').select('*'), supa.from('correcoes').select('*'), supa.from('saldos_reais').select('*').order('quando'), supa.from('orcamentos').select('*').order('id')])
+    setSaldos(s.data || []); setCorrecoes(c.data || []); setReais(sr.data || []); setOrc(o.data || [])
   }, [])
 
   // caixa do atalho do iPhone: o que chega com valor entra logo (por confirmar); sem valor fica à espera
@@ -76,9 +77,11 @@ export function DataProvider ({ children }) {
     const contas = [...new Set(rec.rows.filter(r => r.origem === 'extrato').map(r => r.conta))].filter(Boolean).sort((a, b) => (a === 'Santander' ? -1 : b === 'Santander' ? 1 : a.localeCompare(b)))
     const inConta = r => !conta || r.conta === conta || (conta === 'Santander' && r.conta === 'MB Way') // o MB Way sai do Santander
     const doMes = rec.rows.filter(r => monthOf(r.data) === m && inConta(r))
+    const pm = (() => { const [y, mm] = m.split('-').map(Number); const d = new Date(y, mm - 2, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` })()
+    const mesAnterior = rec.rows.filter(r => monthOf(r.data) === pm && inConta(r))
     return {
       loading: rows === null, error, all: rec.rows, fimExtrato: rec.fimExtrato, months: mList, month: m, setMonth, conta, setConta, contas, pessoas,
-      doMes, saldos, reais, correcoes, inboxWait, setInboxWait, reload: load,
+      doMes, mesAnterior, mesAnteriorK: pm, orcamentos: orc, saldos, reais, correcoes, inboxWait, setInboxWait, reload: load,
       importInbox: () => importInbox(pessoas, correcoes),
       async add (row) { const { data, error } = await supa.from('movimentos').insert(row).select().single(); if (error) throw error; setRows(rs => [data, ...rs]); return data },
       async update (id, patch) { const { data, error } = await supa.from('movimentos').update({ ...patch, editado: new Date().toISOString() }).eq('id', id).select().single(); if (error) throw error; setRows(rs => rs.map(r => (r.id === id ? data : r))); return data },
@@ -87,9 +90,11 @@ export function DataProvider ({ children }) {
       async learn (c) { if (!c.de) return; await supa.from('correcoes').upsert({ ...c, quando: new Date().toISOString() }); setCorrecoes(cs => [c, ...cs.filter(x => x.de !== c.de)]) },
       async addSaldo (conta, valor_c) { const { data, error } = await supa.from('saldos_reais').insert({ conta, valor_c }).select().single(); if (error) throw error; setReais(rs => [...rs, data]); return data },
       async removeSaldo (id) { const { error } = await supa.from('saldos_reais').delete().eq('id', id); if (error) throw error; setReais(rs => rs.filter(r => r.id !== id)) },
+      async saveBudget (b) { const { data, error } = await supa.from('orcamentos').upsert(b, { onConflict: 'categoria,subcategoria' }).select().single(); if (error) throw error; setOrc(os => [...os.filter(x => x.id !== data.id), data]); return data },
+      async removeBudget (id) { const { error } = await supa.from('orcamentos').delete().eq('id', id); if (error) throw error; setOrc(os => os.filter(x => x.id !== id)) },
       async markInbox (id) { await supa.from('registos_inbox').update({ processado: true }).eq('id', id); setInboxWait(w => w.filter(x => x.id !== id)) }
     }
-  }, [rows, saldos, reais, correcoes, inboxWait, month, conta, error, load, importInbox])
+  }, [rows, orc, saldos, reais, correcoes, inboxWait, month, conta, error, load, importInbox])
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>
 }

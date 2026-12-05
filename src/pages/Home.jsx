@@ -8,6 +8,8 @@ import { Section, Money, Icon, Avatar } from '../components/ui.jsx'
 import { TxList } from '../components/Tx.jsx'
 import TopBar from '../components/TopBar.jsx'
 import Balance from '../components/Balance.jsx'
+import Budgets from '../components/Budgets.jsx'
+import { MES } from '../lib/format.js'
 
 export default function Home () {
   const D = useData(); const nav = useNavigate()
@@ -24,6 +26,13 @@ export default function Home () {
   const bars = perdaAp ? [...S.cats, { id: 'Apostas & Jogo', v: perdaAp, R: apostasR, aposta: true }].sort((a, b) => b.v - a.v) : S.cats
   const totBars = S.gasto + perdaAp
   const max = bars[0]?.v || 1
+  // comparação com o mês anterior: no mês atual compara o mesmo período (dia 1 até hoje)
+  const cutDay = D.month === monthOf(today()) ? today().slice(8, 10) : '31'
+  const prevBy = {}
+  for (const r of D.mesAnterior) if (r.fluxo2 === 'gasto' && r.estado !== 'no extrato' && r.data.slice(8, 10) <= cutDay) prevBy[r.categoria] = (prevBy[r.categoria] || 0) - efeito(r)
+  const prevName = MES[+D.mesAnteriorK.slice(5, 7) - 1]
+  const prevTot = Object.values(prevBy).reduce((a, b) => a + b, 0)
+  const temPrev = D.mesAnterior.length > 0
   const amigosNet = people(R).reduce((s, p) => s + p.rec - p.env, 0)
   const sald = D.saldos.filter(s => s.inicio.slice(0, 7) === D.month && (!D.conta || s.conta === D.conta))
   return (
@@ -57,14 +66,17 @@ export default function Home () {
               <button type="button" onClick={() => nav(c.aposta ? '/movimentos?f=apostas' : '/categoria/' + encodeURIComponent(c.id))}>
                 <span className="b-t"><span className="b-n">{c.aposta ? 'Apostas (perdeste)' : catName(c.id)}</span><span className="b-v num">{eur(c.v)}</span><Icon n="chev" s={16} /></span>
                 <span className="track"><i style={{ width: Math.max(2, c.v / max * 100) + '%', background: cat(c.id).cor }} /></span>
-                <span className="b-s">{Math.round(c.v / (totBars || 1) * 100)}% · {c.R.length} {c.R.length === 1 ? 'movimento' : 'movimentos'}{c.aposta && S.apostasAmigosN ? ` · inclui ${eurS(S.apostasAmigos)} de amigos` : ''}</span>
+                <span className="b-s">{Math.round(c.v / (totBars || 1) * 100)}% · {c.R.length} {c.R.length === 1 ? 'movimento' : 'movimentos'}{c.aposta && S.apostasAmigosN ? ` · inclui ${eurS(S.apostasAmigos)} de amigos` : ''}{!c.aposta && temPrev && <> · <span className={'cmp ' + (c.v - (prevBy[c.id] || 0) > 0 ? 'neg' : 'pos')}>{c.v - (prevBy[c.id] || 0) > 0 ? '▲' : '▼'} {eur(Math.abs(c.v - (prevBy[c.id] || 0)))}</span> vs {prevName}</>}</span>
               </button>
             </li>
           ))}
         </ul>
         {verApostas && S.apostas >= 0 && apostasR.length > 0 && <p className="note">Nas apostas deste mês estás a ganhar {eur(S.apostas)}, por isso não há perda para mostrar.</p>}
+        {temPrev && bars.length > 0 && <p className="note">Comparado com {cutDay === '31' ? 'o mês todo de ' + prevName : `1 a ${+cutDay} de ${prevName}`}: {S.gasto - prevTot > 0 ? 'gastaste mais ' : 'gastaste menos '}{eur(Math.abs(S.gasto - prevTot))} no total.</p>}
         {perdaAp > 0 && <p className="note">Com as apostas, saíram {eur(totBars)} este mês. O "Gastaste" lá em cima continua sem apostas.</p>}
       </Section>
+
+      <Budgets />
 
       <Balance />
 
