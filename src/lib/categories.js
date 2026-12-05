@@ -1,12 +1,12 @@
 // Categorias: as de gasto contam em "Gastaste"; as outras são fluxos à parte.
 export const CATS = [
-  { id: 'Alimentação', nome: 'Refeições & cafetaria', cor: '#338ced', subs: ['Restaurantes', 'Cafetaria', 'Padaria', 'Take-away', 'Snacks', 'Cantina'] },
+  { id: 'Alimentação', nome: 'Refeições & cafetaria', cor: '#338ced', subs: ['Refeições IMS', 'Restaurantes', 'Cafetaria', 'Padaria', 'Take-away', 'Snacks', 'Cantina'] },
   { id: 'Mobilidade', nome: 'Mobilidade', cor: '#e76624', subs: ['Uber dia', 'Uber noite', 'Bolt dia', 'Bolt noite', 'Transportes'] },
-  { id: 'Educação', nome: 'Universidade', cor: '#00a888', subs: ['Propinas', 'Bar IMS', 'Associações', 'Material'] },
+  { id: 'Educação', nome: 'Universidade', cor: '#00a888', subs: ['Propinas', 'Associações', 'Material'] },
   { id: 'Lazer', nome: 'Lazer & saídas', cor: '#d28e05', subs: ['Saídas', 'Eventos', 'Viagens', 'Barbeiro'] },
-  { id: 'Desporto', nome: 'Ginásio & desporto', cor: '#e24d8b', subs: ['Ginásio', 'Provas', 'Material'] },
+  { id: 'Desporto', nome: 'Desporto', cor: '#e24d8b', subs: ['Provas', 'Material', 'Outros'] },
   { id: 'Supermercado & Casa', nome: 'Supermercado & casa', cor: '#0aac23', subs: ['Supermercado', 'Casa'] },
-  { id: 'Subscrições', nome: 'Subscrições', cor: '#9887ef', subs: [] },
+  { id: 'Subscrições', nome: 'Subscrições', cor: '#9887ef', subs: ['Fitness Up', 'Claude Pro', 'ChatGPT', 'Outras'] },
   { id: 'Saúde', nome: 'Saúde', cor: '#eb6263', subs: [] },
   { id: 'Compras', nome: 'Compras', cor: '#7aa6c2', subs: ['Roupa', 'Tecnologia'] },
   { id: 'Outros / Por Rever', nome: 'Outros', cor: '#8a8784', subs: [] },
@@ -26,3 +26,18 @@ export const fluxoOf = id => cat(id).fluxo || 'gasto'
 // aposta feita na tua conta com dinheiro de um amigo (ele manda, tu apostas, se ganhar devolves)
 export const POR_CONTA = 'Por conta de amigo'
 export const isPorConta = r => r.categoria === 'Apostas & Jogo' && r.subcategoria === POR_CONTA
+
+// regras fixas por descrição (servem ao registar e ao importar extratos)
+export const RULES = [
+  [/\bfitness ?up\b/i, 'Subscrições', 'Fitness Up'],
+  [/\b(claude|anthropic)\b/i, 'Subscrições', 'Claude Pro'],
+  [/\b(chat ?gpt|openai)\b/i, 'Subscrições', 'ChatGPT'],
+  [/\b(bar|cantina|refei[cç][aã]o|almo[cç]o|jantar|lanche)\b.*\bims\b|\bims\b.*\b(bar|cantina|refei[cç][aã]o|almo[cç]o|jantar|lanche)\b/i, 'Alimentação', 'Refeições IMS']
+]
+// a Lara recebe todos os meses a parte do ChatGPT
+export const PERSON_RULES = { Lara: ['Subscrições', 'ChatGPT'] }
+export function ruleFor (desc, pessoa) {
+  for (const [re, c, sub] of RULES) if (re.test(desc || '')) return { categoria: c, subcategoria: sub }
+  const p = pessoa && PERSON_RULES[pessoa.split(' ')[0]]
+  return p ? { categoria: p[0], subcategoria: p[1] } : null
+}

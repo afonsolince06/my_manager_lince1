@@ -13,7 +13,7 @@ test('despesas simples', () => {
 
   const u = parse('Uber 7,40 noite', P, now); assert.equal(u.sub, 'Uber noite'); assert.equal(u.io, 'out')
   const c = parse('café 1,20 ontem na saudades', P, now); assert.equal(c.val, '1,20'); assert.equal(c.cat, 'Alimentação'); assert.equal(c.d, '2026-12-03'); assert.equal(c.desc, 'Café Saudade')
-  const b = parse('gastei dois euros no bar da MS', P, now); assert.equal(b.val, '2'); assert.equal(b.cat, 'Educação'); assert.equal(b.sub, 'Bar IMS'); assert.equal(b.desc, 'Bar IMS')
+  const b = parse('gastei dois euros no bar da MS', P, now); assert.equal(b.val, '2'); assert.equal(b.cat, 'Alimentação'); assert.equal(b.sub, 'Refeições IMS'); assert.equal(b.desc, 'Bar IMS')
 })
 test('entrada é dinheiro recebido', () => {
   const e = parse('entrada 120 mesada', P, now); assert.equal(e.io, 'in'); assert.equal(e.cat, 'Receitas'); assert.equal(e.desc, 'Mesada')
@@ -45,4 +45,12 @@ test('apostas por conta de amigo', () => {
   const d = parse('o Henrique mandou 1 euro para apostar na betclic', P, now); assert.equal(d.sub, 'Por conta de amigo'); assert.equal(d.io, 'in')
   const e = parse('mandei 2 à Ana da aposta entre amigos', P, now); assert.equal(e.sub, 'Entre amigos'); assert.equal(e.io, 'out')
   assert.equal(parse('betclic 5', P, now).sub, 'Betclic')
+})
+test('subscrições e refeições IMS', () => {
+  const P2 = { pessoas: ['Lara', 'Ana'] }
+  const f = parse('fitness up 17,60', P2, now); assert.equal(f.cat, 'Subscrições'); assert.equal(f.sub, 'Fitness Up')
+  assert.equal(parse('claude pro 22,14', P2, now).sub, 'Claude Pro')
+  const l = parse('mandei 3,29 à Lara', P2, now); assert.equal(l.cat, 'Subscrições'); assert.equal(l.sub, 'ChatGPT'); assert.equal(l.who, 'Lara')
+  const g = parse('mandei 3,29 à Lara do chatgpt', P2, now); assert.equal(g.sub, 'ChatGPT')
+  const c = parse('almoço na cantina da IMS 4,50', P2, now); assert.equal(c.cat, 'Alimentação'); assert.equal(c.sub, 'Refeições IMS')
 })

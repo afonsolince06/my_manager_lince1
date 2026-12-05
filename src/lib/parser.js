@@ -1,9 +1,10 @@
 // Percebe frases como "Uber 7,40 noite", "recebi 6 da Ana do jantar", "entrada 120 mesada", "café 1,20 ontem".
 // Corre só no telemóvel: não chama nenhuma API.
-import { CATS, catName } from './categories.js'
+import { CATS, catName, RULES, PERSON_RULES } from './categories.js'
 import { norm, isoDay } from './format.js'
 
 export const KW = [
+  ...RULES,
   [/\buber\b/i, 'Mobilidade', 'Uber'], [/\bbolt\b/i, 'Mobilidade', 'Bolt'],
   [/\b(metro|comboio|cp|carris|autocarro|navegante|gasolina|combust|trotinete)/i, 'Mobilidade', 'Transportes'],
   [/\b(bet|betclic|betano|aposta|apostei|placard|solverde|trustly)/i, 'Apostas & Jogo', ''],
@@ -12,8 +13,8 @@ export const KW = [
   [/\b(restaurante|jantar|almo[cç]o|mc ?donald|burger|hamb[uú]rguer|pizza|sushi|kebab|tasca|refei[cç])/i, 'Alimentação', 'Restaurantes'],
   [/\b(continente|pingo|lidl|aldi|mercadona|minipre[cç]o|super|makro)/i, 'Supermercado & Casa', 'Supermercado'],
   [/\b(farm[aá]cia|m[eé]dico|consulta|dentista)/i, 'Saúde', ''],
-  [/\b(gin[aá]sio|fitness|padel|futebol|desporto|prova|corrida)/i, 'Desporto', ''],
-  [/\b(spotify|netflix|claude|subscri|icloud|youtube)/i, 'Subscrições', ''],
+  [/\b(gin[aá]sio|padel|futebol|desporto|prova|corrida)/i, 'Desporto', ''],
+  [/\b(spotify|netflix|subscri|icloud|youtube)/i, 'Subscrições', 'Outras'],
   [/\b(barbeiro|cabeleireiro)/i, 'Lazer', 'Barbeiro'],
   [/\b(cinema|concerto|bilhete|festa|bar|discoteca|viagem|voo|tap|ryanair)/i, 'Lazer', ''],
   [/\b(zara|roupa|fnac|worten|amazon|loja)/i, 'Compras', ''],
@@ -71,7 +72,6 @@ function subFor (cat, sub, t) {
     if (/\bnoite|madrugada|sa[ií]da|discoteca\b/i.test(t)) return sub + ' noite'
     if (/\b(dia|manh[aã]|tarde|aula|faculdade)\b/i.test(t)) return sub + ' dia'
   }
-  if (cat === 'Educação' && /\bbar\b/i.test(t) && /\bims\b/i.test(t)) return 'Bar IMS'
   if (cat === 'Apostas & Jogo') { if (/betclic/i.test(t)) return 'Betclic'; if (/betano/i.test(t)) return 'Betano' }
   return sub
 }
@@ -98,6 +98,7 @@ export function parse (text, ctx = {}, now = new Date()) {
   else if (pw && !KW.some(([re]) => re.test(pw[1])) && !ACCS.some(a => norm(a) === norm(pw[1])) && !/^(Lisboa|Porto|Nova|Bar)$/.test(pw[1])) o.who = pw[1]
   // amigo + apostas: por defeito é dinheiro dele que apostas por ele; "entre amigos"/"apostámos" = aposta entre vocês
   if (o.who && o.cat === 'Apostas & Jogo') o.sub = /\b(entre amigos|apost[aá]mos|aposta com|perdi|ganhei)\b/i.test(t) ? 'Entre amigos' : 'Por conta de amigo'
+  if (o.who && !o.cat) { const pr = PERSON_RULES[o.who.split(' ')[0]]; if (pr && o.io === 'out') { o.cat = pr[0]; o.sub = pr[1] } }
   // dinheiro de/para amigos: se diz para quê, fica nessa categoria (ex.: amigo pagou-me o Uber -> desconta em Mobilidade)
   if (!o.cat) o.cat = o.who ? 'Transferências & Grupo' : (o.io === 'in' ? 'Receitas' : 'Outros / Por Rever')
   const reemb = o.io === 'in' && REEMB_RE.test(t)

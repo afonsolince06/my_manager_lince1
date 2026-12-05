@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { supa } from '../lib/supabase.js'
 import { useData, ls } from '../lib/store.jsx'
 import { Icon, toast } from '../components/ui.jsx'
-import { fluxoOf } from '../lib/categories.js'
+import { fluxoOf, ruleFor } from '../lib/categories.js'
+import { FLUXO } from '../lib/store.jsx'
 
 export default function More ({ theme, setTheme }) {
   const D = useData()
@@ -13,7 +14,7 @@ export default function More ({ theme, setTheme }) {
     setBusy(true); setMsg('')
     try {
       const j = JSON.parse(await file.text())
-      const rows = (j.movimentos || []).map(r => ({ ...r, origem: 'extrato', confirmado: true }))
+      const rows = (j.movimentos || []).map(r => { const k = ruleFor(r.descricao, r.pessoa); const x = k ? { ...r, ...k, fluxo: FLUXO[fluxoOf(k.categoria)] } : r; return { ...x, origem: 'extrato', confirmado: true } })
       if (!rows.length) throw new Error('o ficheiro não tem movimentos')
       for (let i = 0; i < rows.length; i += 500) { const { error } = await supa.from('movimentos').upsert(rows.slice(i, i + 500), { onConflict: 'chave_extrato', ignoreDuplicates: true }); if (error) throw error }
       if (j.saldos?.length) { const { error } = await supa.from('saldos').upsert(j.saldos); if (error) throw error }
