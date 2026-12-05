@@ -54,3 +54,7 @@ test('subscrições e refeições IMS', () => {
   const g = parse('mandei 3,29 à Lara do chatgpt', P2, now); assert.equal(g.sub, 'ChatGPT')
   const c = parse('almoço na cantina da IMS 4,50', P2, now); assert.equal(c.cat, 'Alimentação'); assert.equal(c.sub, 'Refeições IMS')
 })
+test('amigo que devolve fica na categoria', () => {
+  const m = parse('Recebi 7.5 do Miguel Homem pq eu paguei a prova dele de corrida em conjunto com a minha', { pessoas: ['Miguel H.'] }, now)
+  assert.equal(m.io, 'in'); assert.equal(m.cat, 'Desporto'); assert.equal(m.sub, 'Provas'); assert.equal(m.who, 'Miguel H.')
+})

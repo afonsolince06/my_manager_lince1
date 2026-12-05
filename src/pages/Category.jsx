@@ -16,6 +16,8 @@ export default function Category () {
   const subs = bySub(R); const max = Math.max(1, ...subs.map(s => Math.abs(s.v)))
   const shown = sub ? R.filter(r => (r.subcategoria || 'Sem subcategoria') === sub) : R
   const amigos = R.filter(r => r.pessoa)
+  const pagaste = -R.filter(r => efeito(r) < 0).reduce((s, r) => s + efeito(r), 0)
+  const devolveram = R.filter(r => efeito(r) > 0).reduce((s, r) => s + efeito(r), 0)
   return (
     <>
       <TopBar />
@@ -23,7 +25,8 @@ export default function Category () {
       <section className="card">
         <p className="lbl"><span className="dot" style={{ background: c.cor }} /> {c.nome}</p>
         <div className="hero-n"><Money c={tot} big /></div>
-        {amigos.length > 0 && <p className="note">Inclui {amigos.length} {amigos.length === 1 ? 'movimento' : 'movimentos'} com amigos (o que te devolveram desconta).</p>}
+        {devolveram > 0 && <ul className="kv"><li><span>Pagaste</span><b className="num">{eur(pagaste)}</b></li>{Object.entries(R.filter(r => efeito(r) > 0).reduce((m, r) => { const k = r.pessoa || 'Devoluções'; m[k] = (m[k] || 0) + efeito(r); return m }, {})).map(([k, v]) => <li key={k}><span>{k} devolveu</span><b className="num pos">+{eur(v)}</b></li>)}<li><span><b>A tua parte</b></span><b className="num">{eur(tot)}</b></li></ul>}
+        {amigos.length > 0 && <p className="note">O dinheiro com amigos aparece aqui e também em Amigos.</p>}
         {subs.length > 1 && <ul className="bars sm">{subs.map(s => (
           <li key={s.k}><button type="button" aria-pressed={sub === s.k} onClick={() => setSub(sub === s.k ? '' : s.k)}>
             <span className="b-t"><span className="b-n">{s.k}</span><span className="b-v num">{eur(s.v)}</span></span>
