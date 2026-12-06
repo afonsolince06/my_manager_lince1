@@ -10,3 +10,8 @@ test('rotinas e tarefas dão pontos', () => {
   assert.equal(tot, -1 - 1 + 1 + 2 + 2 + 2 + 1 + 2 + 2 - 1)
   assert.equal(rotinaSeq(rot, feitos, '2026-12-05'), 3)
 })
+import { diaDe } from './format.js'
+test('o dia muda às 2 da manhã', () => {
+  assert.equal(diaDe(new Date(2026, 11, 6, 1, 30)), '2026-12-05')
+  assert.equal(diaDe(new Date(2026, 11, 6, 2, 0)), '2026-12-06')
+})

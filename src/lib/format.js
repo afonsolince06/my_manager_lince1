@@ -20,3 +20,7 @@ export function cents (v) {
   const n = Number(s); return isFinite(n) && n > 0 ? Math.round(n * 100) : 0
 }
 export const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+// O "dia" das rotinas e tarefas muda às 2 da manhã (à 1h ainda conta como o dia anterior).
+export const DIA_COMECA_H = 2
+export const diaDe = d => isoDay(new Date(new Date(d).getTime() - DIA_COMECA_H * 36e5))
+export const diaHoje = () => diaDe(Date.now())

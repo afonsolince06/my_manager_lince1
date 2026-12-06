@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useData, ls } from '../lib/store.jsx'
 import { parseICS, expand, dayKey } from '../lib/ics.js'
 import { rotinaHoje, LIFE_PTS } from '../lib/life.js'
-import { today, fmtD, isoDay, MESES } from '../lib/format.js'
+import { diaHoje as today, diaDe, fmtD, isoDay, MESES } from '../lib/format.js'
 import { Icon, Section, Sheet, toast } from '../components/ui.jsx'
 import GameCard from '../components/Game.jsx'
 
@@ -45,7 +45,7 @@ export default function Day () {
   const feitoHoje = id => D.feitos.some(f => f.rotina_id === id && f.dia === t)
   const T = D.tarefas
   const atrasadas = T.filter(x => !x.feito && x.data && x.data < t)
-  const hoje = T.filter(x => (!x.feito && x.data === t) || (x.feito && x.feito_em && isoDay(new Date(x.feito_em)) === t))
+  const hoje = T.filter(x => (!x.feito && x.data === t) || (x.feito && x.feito_em && diaDe(x.feito_em) === t))
   const proximas = T.filter(x => !x.feito && x.data && x.data > t).sort((a, b) => a.data.localeCompare(b.data))
   const semData = T.filter(x => !x.feito && !x.data)
 
