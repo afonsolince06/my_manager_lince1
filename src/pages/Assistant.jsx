@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { useData, toRow, ls } from '../lib/store.jsx'
 import { parse, patch, isCorrection, looksQuestion, parseQuestion } from '../lib/parser.js'
-import { CATS, cat, catName } from '../lib/categories.js'
+import { CATS, SPEND_CATS, cat, catName } from '../lib/categories.js'
 import { efeito, summary } from '../lib/model.js'
 import { cents, eur, eurS, fmtD, norm, today } from '../lib/format.js'
 import { Icon, Seg, toast } from '../components/ui.jsx'
@@ -25,6 +25,12 @@ function Card ({ m, onChange, onAdd, onCancel, pessoas }) {
       </div>
       <div className="xc-main"><span className="xc-d">{o.desc || '—'}</span><b className={'num ' + (o.io === 'in' ? 'pos' : '')}>{c ? (o.io === 'in' ? '+' : '−') + eur(c) : 'falta o valor'}</b></div>
       <div className="xc-meta">{catName(o.cat)}{o.sub ? ' › ' + o.sub : ''} · {o.d === today() ? 'hoje' : fmtD(o.d)} · {o.acc || 'conta?'}{o.who ? ' · ' + o.who : ''}</div>
+      {o.who && o.cat === 'Transferências & Grupo' && (
+        <div className="xc-ask">
+          <p className="note" style={{ margin: '8px 0 0' }}>Para que foi? Assim conta no teu gasto certo.</p>
+          <div className="chips scroll">{SPEND_CATS.map(x => <button key={x.id} type="button" className="chip" onClick={() => set('cat', x.id)}>{x.nome}</button>)}</div>
+        </div>
+      )}
       {edit && (
         <div className="xc-edit">
           <Seg small value={o.io} onChange={v => set('io', v)} options={[['out', 'Saída'], ['in', 'Entrada']]} />

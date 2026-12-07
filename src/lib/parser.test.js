@@ -58,3 +58,7 @@ test('amigo que devolve fica na categoria', () => {
   const m = parse('Recebi 7.5 do Miguel Homem pq eu paguei a prova dele de corrida em conjunto com a minha', { pessoas: ['Miguel H.'] }, now)
   assert.equal(m.io, 'in'); assert.equal(m.cat, 'Desporto'); assert.equal(m.sub, 'Provas'); assert.equal(m.who, 'Miguel H.')
 })
+test('amigo pagou por mim: conta na categoria do que comi', () => {
+  const c = parse('Churros 1,67 € MB Way para o Gui', { pessoas: ['Gui'] }, now)
+  assert.equal(c.cat, 'Alimentação'); assert.equal(c.who, 'Gui'); assert.equal(c.io, 'out'); assert.equal(c.acc, 'MB Way')
+})
