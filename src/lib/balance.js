@@ -26,7 +26,13 @@ export function accountSeries (all, saldos, reais, conta, from, to) {
   // âncoras: saldo ao fim do dia d
   const anc = []
   for (const s of st) { anc.push({ d: addDays(s.inicio, -1), v: s.abertura_c, fonte: 'extrato' }); anc.push({ d: s.fim, v: s.fecho_c, fonte: 'extrato' }) }
-  for (const x of reais.filter(x => x.conta === conta)) anc.push({ d: isoDay(new Date(x.quando)), v: Number(x.valor_c), fonte: 'tu', id: x.id, quando: x.quando })
+  // o saldo que escreves vale para o momento em que o escreves: o que registaste nesse dia depois disso soma-se
+  const mine = all.filter(r => belongs(r, conta) && r.origem !== 'extrato' && r.estado !== 'no extrato')
+  for (const x of reais.filter(x => x.conta === conta)) {
+    const d = isoDay(new Date(x.quando))
+    const depois = mine.reduce((t, r) => (r.data === d && r.criado && new Date(r.criado) > new Date(x.quando) ? t + r.valor_c : t), 0)
+    anc.push({ d, v: Number(x.valor_c) + depois, fonte: 'tu', id: x.id, quando: x.quando })
+  }
   // no mesmo dia, o que escreveste ganha ao extrato e o mais recente ganha
   anc.sort((a, b) => a.d.localeCompare(b.d) || (a.fonte === b.fonte ? (a.quando || '').localeCompare(b.quando || '') : a.fonte === 'tu' ? 1 : -1))
   const byDay = {}; for (const a of anc) byDay[a.d] = a
@@ -51,7 +57,8 @@ export function lastCheck (all, saldos, reais, conta) {
   const others = reais.filter(x => x.id !== last.id)
   const s = accountSeries(all, saldos, others, conta, d, d)
   if (!s) return { last, diff: null }
-  return { last, diff: Number(last.valor_c) - s[0].v }
+  const depois = all.reduce((t, r) => (belongs(r, conta) && r.origem !== 'extrato' && r.estado !== 'no extrato' && r.data === d && r.criado && new Date(r.criado) > new Date(last.quando) ? t + r.valor_c : t), 0)
+  return { last, diff: Number(last.valor_c) - (s[0].v - depois) }
 }
 
 export function totalSeries (series) {

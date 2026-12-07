@@ -22,3 +22,13 @@ test('saldo escrito por ti manda e mostra a diferença', () => {
   assert.equal(lastCheck(all, sal, reais, 'Revolut').diff, -100)
 })
 test('parseSaldo', () => { assert.equal(parseSaldo('1.234,56'), 123456); assert.equal(parseSaldo('0'), 0); assert.equal(parseSaldo('-3,2'), -320); assert.equal(parseSaldo('abc'), null) })
+test('registos feitos depois de escreveres o saldo, no mesmo dia, contam', () => {
+  const reais = [{ id: 1, conta: 'Revolut', quando: '2026-12-05T10:18:00Z', valor_c: 7142 }]
+  const rows = [
+    { conta: 'Revolut', data: '2026-12-05', valor_c: 100, origem: 'registo', estado: 'confirmado', criado: '2026-12-05T00:45:00Z' },
+    { conta: 'Revolut', data: '2026-12-05', valor_c: 3100, origem: 'registo', estado: 'confirmado', criado: '2026-12-05T20:06:00Z' },
+    { conta: 'Revolut', data: '2026-12-06', valor_c: -500, origem: 'registo', estado: 'confirmado', criado: '2026-12-06T12:00:00Z' }
+  ]
+  const s = accountSeries(rows, [], reais, 'Revolut', '2026-12-04', '2026-12-06')
+  assert.deepEqual(s.map(p => p.v), [7142 - 100, 10242, 9742])
+})
