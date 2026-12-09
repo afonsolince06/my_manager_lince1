@@ -30,6 +30,8 @@ export function DataProvider ({ children }) {
   const [rotinas, setRotinas] = useState([])
   const [feitos, setFeitos] = useState([])
   const [prefs, setPrefs] = useState({})
+  const [recompensas, setRecompensas] = useState([])
+  const [resgates, setResgates] = useState([])
   const [correcoes, setCorrecoes] = useState([])
   const [inboxWait, setInboxWait] = useState([])
   const [error, setError] = useState('')
@@ -45,12 +47,12 @@ export function DataProvider ({ children }) {
       if (error) { setError(error.message); return }
       all.push(...data); if (data.length < 1000) break
     }
-    setRows(all)
     const [s, c, sr, o] = await Promise.all([supa.from('saldos').select('*'), supa.from('correcoes').select('*'), supa.from('saldos_reais').select('*').order('quando'), supa.from('orcamentos').select('*').order('id')])
     setSaldos(s.data || []); setCorrecoes(c.data || []); setReais(sr.data || []); setOrc(o.data || [])
     const since = new Date(); since.setDate(since.getDate() - 120)
-    const [t, r, f, pf] = await Promise.all([supa.from('tarefas').select('*').order('id'), supa.from('rotinas').select('*').order('id'), supa.from('rotina_feitos').select('*').gte('dia', since.toISOString().slice(0, 10)), supa.from('preferencias').select('*')])
-    setTarefas(t.data || []); setRotinas(r.data || []); setFeitos(f.data || []); setPrefs(Object.fromEntries((pf.data || []).map(x => [x.chave, x.valor])))
+    const [t, r, f, pf, rc, rg] = await Promise.all([supa.from('tarefas').select('*').order('id'), supa.from('rotinas').select('*').order('id'), supa.from('rotina_feitos').select('*').gte('dia', since.toISOString().slice(0, 10)), supa.from('preferencias').select('*'), supa.from('recompensas').select('*').order('custo'), supa.from('resgates').select('*').order('quando')])
+    setTarefas(t.data || []); setRotinas(r.data || []); setFeitos(f.data || []); setPrefs(Object.fromEntries((pf.data || []).map(x => [x.chave, x.valor]))); setRecompensas(rc.data || []); setResgates(rg.data || [])
+    setRows(all) // por último: o ecrã só aparece com tudo carregado (o jogo não vê dados a meio)
   }, [])
 
   // caixa do atalho do iPhone: o que chega com valor entra logo (por confirmar); sem valor fica à espera
@@ -88,7 +90,7 @@ export function DataProvider ({ children }) {
     const mesAnterior = rec.rows.filter(r => monthOf(r.data) === pm && inConta(r))
     return {
       loading: rows === null, error, all: rec.rows, fimExtrato: rec.fimExtrato, months: mList, month: m, setMonth, conta, setConta, contas, pessoas,
-      doMes, mesAnterior, mesAnteriorK: pm, orcamentos: orc, tarefas, rotinas, feitos, prefs, saldos, reais, correcoes, inboxWait, setInboxWait, reload: load,
+      doMes, mesAnterior, mesAnteriorK: pm, orcamentos: orc, tarefas, rotinas, feitos, prefs, recompensas, resgates, saldos, reais, correcoes, inboxWait, setInboxWait, reload: load,
       importInbox: () => importInbox(pessoas, correcoes),
       async add (row) { const { data, error } = await supa.from('movimentos').insert(row).select().single(); if (error) throw error; setRows(rs => [data, ...rs]); return data },
       async update (id, patch) { const { data, error } = await supa.from('movimentos').update({ ...patch, editado: new Date().toISOString() }).eq('id', id).select().single(); if (error) throw error; setRows(rs => rs.map(r => (r.id === id ? data : r))); return data },
@@ -108,9 +110,12 @@ export function DataProvider ({ children }) {
         if (on) { const { error } = await supa.from('rotina_feitos').insert({ rotina_id: id, dia }); if (error && error.code !== '23505') throw error; setFeitos(fs => [...fs.filter(f => !(f.rotina_id === id && f.dia === dia)), { rotina_id: id, dia }]) } else { const { error } = await supa.from('rotina_feitos').delete().eq('rotina_id', id).eq('dia', dia); if (error) throw error; setFeitos(fs => fs.filter(f => !(f.rotina_id === id && f.dia === dia))) }
       },
       async setPref (chave, valor) { const { error } = await supa.from('preferencias').upsert({ chave, valor }); if (error) throw error; setPrefs(p => ({ ...p, [chave]: valor })) },
+      async addRecompensa (r) { const { data, error } = await supa.from('recompensas').insert(r).select().single(); if (error) throw error; setRecompensas(rs => [...rs, data].sort((a, b) => a.custo - b.custo)); return data },
+      async tirarRecompensa (id) { const { error } = await supa.from('recompensas').update({ ativo: false }).eq('id', id); if (error) throw error; setRecompensas(rs => rs.map(r => (r.id === id ? { ...r, ativo: false } : r))) },
+      async resgatar (r) { const { data, error } = await supa.from('resgates').insert({ recompensa_id: r.id, titulo: r.titulo, custo: r.custo }).select().single(); if (error) throw error; setResgates(rs => [...rs, data]); return data },
       async markInbox (id) { await supa.from('registos_inbox').update({ processado: true }).eq('id', id); setInboxWait(w => w.filter(x => x.id !== id)) }
     }
-  }, [rows, orc, tarefas, rotinas, feitos, prefs, saldos, reais, correcoes, inboxWait, month, conta, error, load, importInbox])
+  }, [rows, orc, tarefas, rotinas, feitos, prefs, recompensas, resgates, recompensas, resgates, saldos, reais, correcoes, inboxWait, month, conta, error, load, importInbox])
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>
 }

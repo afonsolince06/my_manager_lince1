@@ -1,18 +1,17 @@
 import { useMemo } from 'react'
 import { useData } from './store.jsx'
-import { events, score } from './game.js'
-import { lifeEvents, rotinaSeq } from './life.js'
+import { events } from './game.js'
+import { lifeEvents } from './life.js'
+import { play } from './rpg.js'
 import { today, diaHoje } from './format.js'
 
-// um só jogo: orçamentos + tarefas + rotinas
+// um só jogo: orçamentos + tarefas + rotinas + missões
 export function useGame () {
   const D = useData(); const t = today(); const td = diaHoje()
+  const hourKey = new Date().getHours()
   return useMemo(() => {
     const rows = D.all.filter(r => r.estado !== 'no extrato')
-    const orc = events(rows, D.orcamentos, t)
-    const life = lifeEvents(D.tarefas, D.rotinas, D.feitos, td)
-    const ev = [...orc, ...life].sort((a, b) => b.d.localeCompare(a.d))
-    const s = score(ev)
-    return { ev, orc, life, ...s, seqRotinas: rotinaSeq(D.rotinas, D.feitos, td), hoje: life.filter(e => e.d === td).reduce((a, e) => a + e.pts, 0) }
-  }, [D.all, D.orcamentos, D.tarefas, D.rotinas, D.feitos, t, td])
+    const base = [...events(rows, D.orcamentos, t), ...lifeEvents(D.tarefas, D.rotinas, D.feitos, td)]
+    return play({ base, rows, tarefas: D.tarefas, rotinas: D.rotinas, feitos: D.feitos, resgates: D.resgates, hoje: td, agora: new Date() })
+  }, [D.all, D.orcamentos, D.tarefas, D.rotinas, D.feitos, D.resgates, t, td, hourKey])
 }

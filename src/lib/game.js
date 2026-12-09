@@ -3,7 +3,7 @@ import { efeito } from './model.js'
 import { isoDay, monthOf } from './format.js'
 
 export const PTS = { semana: 1, semanaFalha: -1, mes: 3, mesFolga: 1, mesFalha: -2, perfeito: 5 }
-export const LEVELS = ['Principiante', 'Atento', 'Poupado', 'Estratega', 'Mestre das contas', 'Lenda']
+export const LEVELS = ['Principiante', 'Atento', 'Focado', 'Disciplinado', 'Poupado', 'Estratega', 'Imparável', 'Mestre', 'Lenda', 'Mito']
 const daysIn = m => { const [y, mm] = m.split('-').map(Number); return new Date(y, mm, 0).getDate() }
 const addDays = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return isoDay(x) }
 const mondayOf = d => { const x = new Date(d + 'T12:00'); const w = (x.getDay() + 6) % 7; x.setDate(x.getDate() - w); return isoDay(x) }

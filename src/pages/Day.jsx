@@ -5,7 +5,7 @@ import { parseICS, expand, dayKey } from '../lib/ics.js'
 import { rotinaHoje, LIFE_PTS } from '../lib/life.js'
 import { diaHoje as today, diaDe, fmtD, isoDay, MESES } from '../lib/format.js'
 import { Icon, Section, Sheet, toast } from '../components/ui.jsx'
-import GameCard from '../components/Game.jsx'
+import { Hud } from '../components/Game.jsx'
 
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
 const DL = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S']
@@ -75,7 +75,7 @@ export default function Day () {
   return (
     <>
       <header className="top"><div className="top-r1"><h1 className="ptitle">{longDay(t)}</h1><Link className="ibtn" to="/mais" aria-label="Mais"><Icon n="more" /></Link></div></header>
-      <section className="card"><GameCard /></section>
+      <Hud />
 
       <Section id="agenda" title="Agenda" right={urls.length ? (cal.loading ? 'a atualizar…' : '') : ''}>
         {!urls.length && <><p className="note" style={{ marginTop: 0 }}>Liga o calendário do iPhone ou do Google para veres aqui os teus eventos. Só leio, não mudo nada.</p><button className="btn primary" type="button" style={{ width: '100%', marginTop: 12 }} onClick={() => setCalSheet(true)}>Ligar calendário</button></>}
