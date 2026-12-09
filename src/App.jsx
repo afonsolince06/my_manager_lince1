@@ -11,6 +11,7 @@ import Category from './pages/Category.jsx'
 import Assistant from './pages/Assistant.jsx'
 import More from './pages/More.jsx'
 import Day from './pages/Day.jsx'
+import Island from './components/Island.jsx'
 
 function useTheme () {
   const [t, setT] = useState(() => ls.get('tema', 'auto'))
@@ -27,7 +28,7 @@ function Shell ({ theme, setTheme }) {
   const D = useData()
   useEffect(() => {
     if (D.loading) return
-    const run = () => D.importInbox().then(n => { if (n) toast(n === 1 ? 'Chegou 1 registo do atalho do iPhone.' : `Chegaram ${n} registos do atalho do iPhone.`) })
+    const run = () => D.importInbox()
     run(); const v = () => { if (!document.hidden) run() }
     document.addEventListener('visibilitychange', v); return () => document.removeEventListener('visibilitychange', v)
   }, [D.loading])
@@ -50,6 +51,7 @@ function Shell ({ theme, setTheme }) {
           <Route path="*" element={<Home />} />
         </Routes>
       </main>
+      <Island />
       <nav className="tabs" aria-label="Secções">
         {[['/', 'home', 'Início'], ['/dia', 'cal', 'Dia'], ['/movimentos', 'list', 'Movimentos'], ['/amigos', 'users', 'Amigos'], ['/assistente', 'chat', 'Assistente']].map(([to, ic, l]) => (
           <NavLink key={to} to={to} end={to === '/'}><Icon n={ic} s={22} /><span>{l}</span></NavLink>

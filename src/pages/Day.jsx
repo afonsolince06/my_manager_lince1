@@ -6,6 +6,7 @@ import { rotinaHoje, LIFE_PTS } from '../lib/life.js'
 import { diaHoje as today, diaDe, fmtD, isoDay, MESES } from '../lib/format.js'
 import { Icon, Section, Sheet, toast } from '../components/ui.jsx'
 import { Hud } from '../components/Game.jsx'
+import Tasks from '../components/Tasks.jsx'
 
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
 const DL = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S']
@@ -38,25 +39,10 @@ export default function Day () {
   const cal = useCalendar(urls)
   const [calSheet, setCalSheet] = useState(false)
   const [rotSheet, setRotSheet] = useState(false)
-  const [novo, setNovo] = useState(''); const [quando, setQuando] = useState('hoje'); const [pts, setPts] = useState(1); const [dataX, setDataX] = useState('')
 
   const evByDay = useMemo(() => { const m = {}; for (const e of cal.events) { const k = dayKey(e.start); (m[k] ||= []).push(e) } return m }, [cal.events])
   const rotHoje = D.rotinas.filter(r => rotinaHoje(r, t))
   const feitoHoje = id => D.feitos.some(f => f.rotina_id === id && f.dia === t)
-  const T = D.tarefas
-  const atrasadas = T.filter(x => !x.feito && x.data && x.data < t)
-  const hoje = T.filter(x => (!x.feito && x.data === t) || (x.feito && x.feito_em && diaDe(x.feito_em) === t))
-  const proximas = T.filter(x => !x.feito && x.data && x.data > t).sort((a, b) => a.data.localeCompare(b.data))
-  const semData = T.filter(x => !x.feito && !x.data)
-
-  async function addTask (e) {
-    e.preventDefault(); const titulo = novo.trim(); if (!titulo) return
-    const data = quando === 'hoje' ? t : quando === 'amanha' ? addDays(t, 1) : quando === 'data' ? (dataX || null) : null
-    try { await D.addTarefa({ titulo, data, pontos: pts }); setNovo('') } catch (er) { toast('Não guardei: ' + er.message) }
-  }
-  async function toggleTask (x) {
-    try { await D.updateTarefa(x.id, { feito: !x.feito, feito_em: x.feito ? null : new Date().toISOString() }); if (!x.feito) toast(`+${x.pontos} ${x.pontos === 1 ? 'ponto' : 'pontos'}. Boa!`) } catch (er) { toast('Não guardei: ' + er.message) }
-  }
   async function toggleRot (r) {
     const on = !feitoHoje(r.id)
     try {
@@ -64,14 +50,6 @@ export default function Day () {
       if (on) { const resto = rotHoje.filter(x => x.id !== r.id && !feitoHoje(x.id)).length; toast(resto ? `+${r.pontos}. Faltam ${resto}.` : `+${r.pontos} e +${LIFE_PTS.diaPerfeito} pelo dia perfeito!`) }
     } catch (er) { toast('Não guardei: ' + er.message) }
   }
-  const TaskRow = ({ x }) => (
-    <li className={'task' + (x.feito ? ' done' : '')}>
-      <button type="button" className="chk" aria-pressed={x.feito} aria-label={x.feito ? 'Desmarcar' : 'Marcar como feita'} onClick={() => toggleTask(x)}>{x.feito && <Icon n="check" s={16} />}</button>
-      <span className="t-t">{x.titulo}<small>{x.data && x.data !== t ? (x.data < t ? 'era para ' : '') + fmtD(x.data) + ' · ' : ''}+{x.pontos}</small></span>
-      <button type="button" className="ibtn ghost sm" aria-label="Apagar tarefa" onClick={() => D.removeTarefa(x.id)}><Icon n="x" s={16} /></button>
-    </li>
-  )
-
   return (
     <>
       <header className="top"><div className="top-r1"><h1 className="ptitle">{longDay(t)}</h1><Link className="ibtn" to="/mais" aria-label="Mais"><Icon n="more" /></Link></div></header>
@@ -97,22 +75,7 @@ export default function Day () {
         <button className={'btn' + (D.rotinas.length ? '' : ' primary')} type="button" style={{ width: '100%', marginTop: 12 }} onClick={() => setRotSheet(true)}>{D.rotinas.length ? 'Gerir rotinas' : 'Criar rotinas'}</button>
       </Section>
 
-      <Section id="tarefas" title="Tarefas" right={T.filter(x => !x.feito).length || ''}>
-        <form className="t-add" onSubmit={addTask}>
-          <input value={novo} onChange={e => setNovo(e.target.value)} placeholder="Nova tarefa" aria-label="Nova tarefa" />
-          <button className="ibtn" type="submit" aria-label="Adicionar"><Icon n="plus" /></button>
-        </form>
-        <div className="chips scroll">
-          {[['hoje', 'Hoje'], ['amanha', 'Amanhã'], ['data', 'Data'], ['sem', 'Sem data']].map(([v, l]) => <button key={v} type="button" className="chip" aria-pressed={quando === v} onClick={() => setQuando(v)}>{l}</button>)}
-          {[[1, 'Pequena +1'], [2, 'Média +2'], [3, 'Grande +3']].map(([v, l]) => <button key={v} type="button" className="chip" aria-pressed={pts === v} onClick={() => setPts(v)}>{l}</button>)}
-        </div>
-        {quando === 'data' && <label className="field">Data<input type="date" value={dataX} onChange={e => setDataX(e.target.value)} /></label>}
-        {atrasadas.length > 0 && <><h3 className="sub-h neg">Atrasadas</h3><p className="note">Cada tarefa atrasada tira {Math.abs(LIFE_PTS.tarefaAtrasada)} ponto. Feita, ganhas os pontos na mesma.</p><ul className="tasks">{atrasadas.map(x => <TaskRow key={x.id} x={x} />)}</ul></>}
-        <h3 className="sub-h">Hoje</h3>
-        {hoje.length ? <ul className="tasks">{hoje.map(x => <TaskRow key={x.id} x={x} />)}</ul> : <p className="empty">Nada para hoje.</p>}
-        {proximas.length > 0 && <><h3 className="sub-h">Próximas</h3><ul className="tasks">{proximas.map(x => <TaskRow key={x.id} x={x} />)}</ul></>}
-        {semData.length > 0 && <><h3 className="sub-h">Sem data</h3><ul className="tasks">{semData.map(x => <TaskRow key={x.id} x={x} />)}</ul></>}
-      </Section>
+      <Tasks />
 
       {calSheet && <CalSheet onClose={() => setCalSheet(false)} />}
       {rotSheet && <RotSheet onClose={() => setRotSheet(false)} />}
