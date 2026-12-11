@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { useData, toRow, ls } from '../lib/store.jsx'
-import { parse, patch, isCorrection, looksQuestion, parseQuestion } from '../lib/parser.js'
+import { parse, patch, isCorrection, looksQuestion, parseQuestion, INTERNO, otherAcc, arrow } from '../lib/parser.js'
 import { CATS, SPEND_CATS, cat, catName } from '../lib/categories.js'
 import { efeito, summary } from '../lib/model.js'
 import { cents, eur, eurS, fmtD, norm, today } from '../lib/format.js'
@@ -12,19 +12,34 @@ const store = { get: () => { try { return JSON.parse(sessionStorage.getItem('cha
 
 function Card ({ m, onChange, onAdd, onCancel, pessoas }) {
   const o = m.o; const [edit, setEdit] = useState(false)
-  const set = (k, v) => onChange({ ...o, [k]: v, ...(k === 'cat' ? { sub: '' } : {}) })
+  const tr = o.cat === INTERNO
+  const set = (k, v) => {
+    const n = { ...o, [k]: v, ...(k === 'cat' ? { sub: '' } : {}) }
+    if (k === 'cat' && v === INTERNO) { n.io = 'out'; if (!n.to || n.to === n.acc) n.to = otherAcc(n.acc); n.desc = arrow(n.acc || 'Revolut', n.to) }
+    if ((k === 'acc' || k === 'to') && tr) { if (n.acc === n.to) n[k === 'acc' ? 'to' : 'acc'] = o[k]; if (!o.desc || o.desc === arrow(o.acc, o.to)) n.desc = arrow(n.acc, n.to) }
+    onChange(n)
+  }
+  const swap = () => onChange({ ...o, acc: o.to, to: o.acc, desc: !o.desc || o.desc === arrow(o.acc, o.to) ? arrow(o.to, o.acc) : o.desc })
   const c = cents(o.val)
   const subs = cat(o.cat).subs
-  if (m.state === 'added') return <div className="xcard done"><Icon n="check" s={18} /> Adicionado: {o.desc} <b className={'num ' + (o.io === 'in' ? 'pos' : '')}>{(o.io === 'in' ? '+' : '−') + eur(c)}</b></div>
+  const ACC_OPTS = ['Revolut', 'Santander', 'MB Way', 'Dinheiro', 'Outra']
+  if (m.state === 'added') return <div className="xcard done"><Icon n="check" s={18} /> Adicionado: {o.desc} <b className={'num ' + (tr ? '' : o.io === 'in' ? 'pos' : '')}>{(tr ? '' : o.io === 'in' ? '+' : '−') + eur(c)}</b></div>
   if (m.state === 'cancelled') return <div className="xcard done muted">Cancelado: {o.desc}</div>
   return (
     <div className="xcard">
       <div className="xc-top">
-        <span className="k">{o.io === 'in' ? 'Entrada (recebeste)' : 'Saída (gastaste)'}</span>
-        <button type="button" className="linkbtn" onClick={() => set('io', o.io === 'in' ? 'out' : 'in')}>trocar</button>
+        <span className="k">{tr ? 'Entre as tuas contas' : o.io === 'in' ? 'Entrada (recebeste)' : 'Saída (gastaste)'}</span>
+        <button type="button" className="linkbtn" onClick={() => (tr ? swap() : set('io', o.io === 'in' ? 'out' : 'in'))}>{tr ? 'inverter' : 'trocar'}</button>
       </div>
-      <div className="xc-main"><span className="xc-d">{o.desc || '—'}</span><b className={'num ' + (o.io === 'in' ? 'pos' : '')}>{c ? (o.io === 'in' ? '+' : '−') + eur(c) : 'falta o valor'}</b></div>
-      <div className="xc-meta">{catName(o.cat)}{o.sub ? ' › ' + o.sub : ''} · {o.d === today() ? 'hoje' : fmtD(o.d)} · {o.acc || 'conta?'}{o.who ? ' · ' + o.who : ''}</div>
+      <div className="xc-main"><span className="xc-d">{o.desc || '—'}</span><b className={'num ' + (!tr && o.io === 'in' ? 'pos' : '')}>{c ? (tr ? '' : o.io === 'in' ? '+' : '−') + eur(c) : 'falta o valor'}</b></div>
+      {tr
+        ? <div className="xc-flow">
+          <span><small>Saída</small><b>{o.acc || 'conta?'}</b><em className="num">−{c ? eur(c) : '…'}</em></span>
+          <span className="xc-arr" aria-hidden="true">→</span>
+          <span><small>Entrada</small><b>{o.to || 'conta?'}</b><em className="num pos">+{c ? eur(c) : '…'}</em></span>
+        </div>
+        : null}
+      <div className="xc-meta">{catName(o.cat)}{o.sub ? ' › ' + o.sub : ''} · {o.d === today() ? 'hoje' : fmtD(o.d)}{tr ? '' : ' · ' + (o.acc || 'conta?')}{o.who ? ' · ' + o.who : ''}</div>
       {o.who && o.cat === 'Transferências & Grupo' && (
         <div className="xc-ask">
           <p className="note" style={{ margin: '8px 0 0' }}>Para que foi? Assim conta no teu gasto certo.</p>
@@ -33,7 +48,7 @@ function Card ({ m, onChange, onAdd, onCancel, pessoas }) {
       )}
       {edit && (
         <div className="xc-edit">
-          <Seg small value={o.io} onChange={v => set('io', v)} options={[['out', 'Saída'], ['in', 'Entrada']]} />
+          {!tr && <Seg small value={o.io} onChange={v => set('io', v)} options={[['out', 'Saída'], ['in', 'Entrada']]} />}
           <div className="grid2">
             <label className="field">Valor<input inputMode="decimal" value={o.val || ''} onChange={e => set('val', e.target.value)} /></label>
             <label className="field">Data<input type="date" value={o.d} onChange={e => set('d', e.target.value)} /></label>
@@ -41,10 +56,16 @@ function Card ({ m, onChange, onAdd, onCancel, pessoas }) {
           <label className="field">Descrição<input value={o.desc} onChange={e => set('desc', e.target.value)} /></label>
           <div className="grid2">
             <label className="field">Categoria<select value={o.cat} onChange={e => set('cat', e.target.value)}>{CATS.map(x => <option key={x.id} value={x.id}>{x.nome}</option>)}</select></label>
-            <label className="field">Conta<select value={o.acc || 'Outra'} onChange={e => set('acc', e.target.value)}>{['Revolut', 'Santander', 'MB Way', 'Dinheiro', 'Outra'].map(a => <option key={a}>{a}</option>)}</select></label>
+            {!tr && <label className="field">Conta<select value={o.acc || 'Outra'} onChange={e => set('acc', e.target.value)}>{ACC_OPTS.map(a => <option key={a}>{a}</option>)}</select></label>}
           </div>
+          {tr && (
+            <div className="grid2">
+              <label className="field">Sai de<select value={o.acc || 'Revolut'} onChange={e => set('acc', e.target.value)}>{ACC_OPTS.map(a => <option key={a}>{a}</option>)}</select></label>
+              <label className="field">Entra em<select value={o.to || 'Santander'} onChange={e => set('to', e.target.value)}>{ACC_OPTS.map(a => <option key={a}>{a}</option>)}</select></label>
+            </div>
+          )}
           {subs.length > 0 && <div className="chips">{subs.map(s => <button key={s} type="button" className="chip" aria-pressed={o.sub === s} onClick={() => set('sub', o.sub === s ? '' : s)}>{s}</button>)}</div>}
-          <label className="field">Pessoa<input list="ppl2" value={o.who || ''} placeholder="opcional" onChange={e => set('who', e.target.value)} /><datalist id="ppl2">{pessoas.map(p => <option key={p} value={p} />)}</datalist></label>
+          {!tr && <label className="field">Pessoa<input list="ppl2" value={o.who || ''} placeholder="opcional" onChange={e => set('who', e.target.value)} /><datalist id="ppl2">{pessoas.map(p => <option key={p} value={p} />)}</datalist></label>}
         </div>
       )}
       <div className="xc-acts">
@@ -111,11 +132,14 @@ export default function Assistant () {
   async function add (i) {
     const m = msgs[i]
     try {
-      const row = await D.add(toRow(m.o, 'registo', m.src)); ls.set('ultimaConta', m.o.acc || 'Revolut')
+      const tr = m.o.cat === INTERNO && m.o.to && m.o.to !== m.o.acc
+      const row = await D.add(toRow(tr ? { ...m.o, io: 'out', who: '' } : m.o, 'registo', m.src)); ls.set('ultimaConta', m.o.acc || 'Revolut')
+      // entre contas: a saída numa conta e a entrada na outra, para os dois saldos baterem certo
+      const row2 = tr ? await D.add(toRow({ ...m.o, io: 'in', acc: m.o.to, who: '' }, 'registo', m.src)) : null
       if (m.inbox) D.markInbox(m.inbox)
       if (m.parsed && (m.parsed !== m.o.desc || parse(m.src.split(' · ')[0], ctx).cat !== m.o.cat)) D.learn({ de: m.parsed.toLowerCase(), para: m.o.desc, categoria: m.o.cat, subcategoria: m.o.sub || '', sentido: m.o.io })
       setMsgs(ms => ms.map((x, j) => (j === i ? { ...x, state: 'added', id: row.id } : x)))
-      toast('Registado.', async () => { await D.remove(row.id); setMsgs(ms => ms.map((x, j) => (j === i ? { ...x, state: 'cancelled' } : x))) })
+      toast('Registado.', async () => { await D.remove(row.id); if (row2) await D.remove(row2.id); setMsgs(ms => ms.map((x, j) => (j === i ? { ...x, state: 'cancelled' } : x))) })
     } catch (e) { toast('Não foi possível guardar: ' + e.message) }
   }
   function mic () {
