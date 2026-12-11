@@ -7,7 +7,9 @@ import EditSheet from './EditSheet.jsx'
 const ESTADO = { 'no extrato': 'no extrato', 'sem par': 'não está no extrato', 'por confirmar': 'por confirmar', confirmado: '' }
 export function TxRow ({ r, onOpen, showDate }) {
   const title = r.pessoa && /^(MB Way|Transfer)/i.test(r.descricao) ? (r.valor_c > 0 ? 'De ' : 'Para ') + r.pessoa : r.descricao
-  const meta = [showDate && fmtD(r.data), catName(r.categoria) + (r.subcategoria ? ' · ' + r.subcategoria : ''), r.pessoa && !title.includes(r.pessoa) ? r.pessoa : '', r.conta].filter(Boolean).join(' · ')
+  // entre contas: diz de que lado está este movimento (o outro lado aparece na outra conta)
+  const conta = r.fluxo2 === 'interno' ? (r.valor_c < 0 ? 'saiu de ' : 'entrou em ') + r.conta : r.conta
+  const meta = [showDate && fmtD(r.data), catName(r.categoria) + (r.subcategoria ? ' · ' + r.subcategoria : ''), r.pessoa && !title.includes(r.pessoa) ? r.pessoa : '', conta].filter(Boolean).join(' · ')
   const flag = r.origem !== 'extrato' && ESTADO[r.estado]
   return (
     <li>
