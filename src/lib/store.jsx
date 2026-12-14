@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { supa } from './supabase.js'
 import { reconcile, months as monthsOf } from './model.js'
-import { monthOf, today, cents } from './format.js'
+import { monthOf, today, cents, byDateDesc } from './format.js'
 import { parse } from './parser.js'
 import { fluxoOf } from './categories.js'
 
@@ -81,7 +81,8 @@ export function DataProvider ({ children }) {
   useEffect(() => { load() }, [load])
 
   const api = useMemo(() => {
-    const rec = rows ? reconcile(rows.map(r => ({ ...r }))) : { rows: [], fimExtrato: '' }
+    // sempre do dia mais recente para o mais antigo (registos novos ou com a data mudada não ficam fora do sítio)
+    const rec = rows ? reconcile(rows.map(r => ({ ...r })).sort(byDateDesc)) : { rows: [], fimExtrato: '' }
     const ms = monthsOf(rec.rows)
     const cur = monthOf(today())
     const mList = ms.includes(cur) ? ms : [cur, ...ms]
