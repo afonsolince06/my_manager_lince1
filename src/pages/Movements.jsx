@@ -7,7 +7,7 @@ import { Icon } from '../components/ui.jsx'
 import { TxList } from '../components/Tx.jsx'
 import TopBar from '../components/TopBar.jsx'
 
-const FILTROS = [['', 'Tudo'], ['out', 'Saídas'], ['in', 'Entradas'], ['gasto', 'Gastos'], ['apostas', 'Apostas'], ['amigos', 'Amigos'], ['receitas', 'Receitas'], ['rever', 'Por classificar']]
+const FILTROS = [['', 'Tudo'], ['out', 'Saídas'], ['in', 'Entradas'], ['gasto', 'Gastos'], ['apostas', 'Apostas'], ['amigos', 'Amigos'], ['receitas', 'Receitas'], ['interno', 'Entre contas'], ['rever', 'Por classificar']]
 export default function Movements () {
   const D = useData()
   const [sp, setSp] = useSearchParams()
@@ -23,6 +23,8 @@ export default function Movements () {
     if (q) { const n = norm(q); R = R.filter(r => norm([r.descricao, r.pessoa, r.categoria, r.subcategoria, r.conta, r.nota].join(' ')).includes(n)) }
     return R
   }, [D.doMes, f, c, q])
+  // os movimentos entre contas ficam fora de "Tudo"; diz quantos há e deixa abri-los
+  const escondidos = (f === 'interno' || c) ? 0 : D.doMes.filter(r => r.fluxo2 === 'interno').length
   const tot = R.filter(r => r.estado !== 'no extrato').reduce((s, r) => s + r.valor_c, 0)
   return (
     <>
@@ -34,6 +36,7 @@ export default function Movements () {
         <select className="sel" aria-label="Categoria" value={c} onChange={e => setC(e.target.value)}><option value="">Todas as categorias</option>{CATS.map(x => <option key={x.id} value={x.id}>{x.nome}</option>)}</select>
         {f === 'rever' && <p className="note">Movimentos sem categoria. Toca num deles e diz para que foi; com amigos, podes pôr ex.: Mobilidade › TVDE noite.</p>}
         <TxList rows={R} />
+        {escondidos > 0 && <button type="button" className="more" onClick={() => { sp.set('f', 'interno'); setSp(sp, { replace: true }) }}>Ver {escondidos} {escondidos === 1 ? 'movimento' : 'movimentos'} entre contas</button>}
       </section>
     </>
   )
