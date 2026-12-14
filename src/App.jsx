@@ -11,6 +11,7 @@ import Category from './pages/Category.jsx'
 import Assistant from './pages/Assistant.jsx'
 import More from './pages/More.jsx'
 import Day from './pages/Day.jsx'
+import Sleep from './pages/Sleep.jsx'
 import Island from './components/Island.jsx'
 
 function useTheme () {
@@ -46,6 +47,7 @@ function Shell ({ theme, setTheme }) {
           <Route path="/amigos/:nome" element={<Person />} />
           <Route path="/categoria/:id" element={<Category />} />
           <Route path="/dia" element={<Day />} />
+          <Route path="/sono" element={<Sleep />} />
           <Route path="/assistente" element={<Assistant />} />
           <Route path="/mais" element={<More theme={theme} setTheme={setTheme} />} />
           <Route path="*" element={<Home />} />
