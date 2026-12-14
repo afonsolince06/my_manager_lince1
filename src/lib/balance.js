@@ -72,3 +72,20 @@ export function parseSaldo (v) {
   if (!/^-?\d+(\.\d{1,2})?$/.test(s)) return null
   return Math.round(Number(s) * 100)
 }
+
+// acertos: quando escreves o saldo e não bate com as minhas contas, fica guardado o dia e a diferença
+// para rever no fim do mês (com os extratos das duas contas)
+export function acertosPendentes (reais) {
+  return reais
+    .filter(x => x.estimado_c != null && !x.revisto_em && Number(x.valor_c) !== Number(x.estimado_c))
+    .map(x => ({ ...x, diff: Number(x.valor_c) - Number(x.estimado_c), dia: isoDay(new Date(x.quando)) }))
+    .sort((a, b) => a.quando.localeCompare(b.quando))
+}
+
+/** o alerta aparece nos últimos 3 dias do mês, ou logo se ficou algum de um mês que já acabou */
+export function alertaFimMes (pend, hoje) {
+  if (!pend.length) return false
+  const [y, m] = hoje.split('-').map(Number)
+  const ultimo = new Date(y, m, 0).getDate()
+  return +hoje.slice(8, 10) >= ultimo - 2 || pend.some(p => p.dia.slice(0, 7) < hoje.slice(0, 7))
+}

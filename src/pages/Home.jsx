@@ -7,7 +7,8 @@ import { eur, eurS, fmtD, today, monthOf } from '../lib/format.js'
 import { Section, Money, Icon, Avatar } from '../components/ui.jsx'
 import { TxList } from '../components/Tx.jsx'
 import TopBar from '../components/TopBar.jsx'
-import Balance from '../components/Balance.jsx'
+import Balance, { Acertos } from '../components/Balance.jsx'
+import { acertosPendentes, alertaFimMes } from '../lib/balance.js'
 import Budgets from '../components/Budgets.jsx'
 import { MES } from '../lib/format.js'
 
@@ -48,6 +49,14 @@ export default function Home () {
           <Link to="/amigos"><span>Amigos</span><b className={'num ' + (amigosNet > 0 ? 'pos' : '')}>{eurS(amigosNet)}</b></Link>
         </div>
       </section>
+
+      {alertaFimMes(acertosPendentes(D.reais), today()) && (
+        <section className="card alerta-fim">
+          <p className="lbl">⚠️ Fim do mês: acertos por rever</p>
+          <p className="note" style={{ marginTop: 4 }}>Nestes dias o saldo do banco não bateu com o que registaste. Manda-me os extratos do Santander e do Revolut e eu confirmo tudo com os teus registos.</p>
+          <Acertos titulo={false} />
+        </section>
+      )}
 
       {(porConfirmar.length > 0 || D.inboxWait.length > 0) && (
         <Section id="confirmar" title="Por confirmar" right={porConfirmar.length + D.inboxWait.length}>
