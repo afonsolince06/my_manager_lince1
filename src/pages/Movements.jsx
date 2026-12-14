@@ -32,7 +32,7 @@ export default function Movements () {
         <div className="search"><Icon n="search" s={18} /><input type="search" value={q} placeholder="Procurar (Uber, Ana, café…)" onChange={e => setQ(e.target.value)} /></div>
         <div className="chips scroll">{FILTROS.map(([v, l]) => <button key={v} type="button" className="chip" aria-pressed={f === v} onClick={() => { sp.set('f', v); if (!v) sp.delete('f'); setSp(sp, { replace: true }) }}>{l}</button>)}</div>
         <select className="sel" aria-label="Categoria" value={c} onChange={e => setC(e.target.value)}><option value="">Todas as categorias</option>{CATS.map(x => <option key={x.id} value={x.id}>{x.nome}</option>)}</select>
-        {f === 'rever' && <p className="note">Movimentos sem categoria. Toca num deles e diz para que foi; com amigos, podes pôr ex.: Mobilidade › Uber noite.</p>}
+        {f === 'rever' && <p className="note">Movimentos sem categoria. Toca num deles e diz para que foi; com amigos, podes pôr ex.: Mobilidade › TVDE noite.</p>}
         <TxList rows={R} />
       </section>
     </>

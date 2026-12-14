@@ -1,6 +1,6 @@
 // Percebe frases como "Uber 7,40 noite", "recebi 6 da Ana do jantar", "entrada 120 mesada", "café 1,20 ontem".
 // Corre só no telemóvel: não chama nenhuma API.
-import { CATS, catName, RULES, PERSON_RULES } from './categories.js'
+import { CATS, catName, RULES, PERSON_RULES, TVDE_RE } from './categories.js'
 import { norm, isoDay } from './format.js'
 
 export const KW = [
@@ -95,8 +95,9 @@ export function dateFrom (t, now = new Date()) {
 }
 function subFor (cat, sub, t) {
   if (cat === 'Mobilidade' && (sub === 'Uber' || sub === 'Bolt')) {
-    if (/\bnoite|madrugada|sa[ií]da|discoteca\b/i.test(t)) return sub + ' noite'
-    if (/\b(dia|manh[aã]|tarde|aula|faculdade)\b/i.test(t)) return sub + ' dia'
+    if (/\bnoite|madrugada|sa[ií]da|discoteca\b/i.test(t)) return 'TVDE noite'
+    if (/\b(dia|manh[aã]|tarde|aula|faculdade)\b/i.test(t)) return 'TVDE dia'
+    return ''
   }
   if (cat === 'Apostas & Jogo') { if (/betclic/i.test(t)) return 'Betclic'; if (/betano/i.test(t)) return 'Betano' }
   return sub
@@ -171,8 +172,9 @@ export function patch (t, base, ctx = {}, now = new Date()) {
   const direct = CATS.find(x => { const w = norm(x.nome).split(/[^a-z]+/)[0]; const w2 = norm(x.id).split(/[^a-z]+/)[0]; return (w.length > 3 && ns.includes(w)) || (w2.length > 3 && ns.includes(w2)) })
   if (direct) { o.cat = direct.id; o.sub = '' } else if (c) { o.cat = c[1]; o.sub = subFor(c[1], c[2], s) }
   for (const x of CATS) for (const sub of x.subs) if (ns.includes(norm(sub))) { o.cat = x.id; o.sub = sub }
-  if (o.cat === 'Mobilidade' && /\bnoite\b/i.test(s) && o.sub && !/noite/.test(o.sub)) o.sub = o.sub.replace(/ dia$/, '') + ' noite'
-  if (o.cat === 'Mobilidade' && /\bdia\b/i.test(s) && !/\bdia\s+\d/.test(s) && o.sub && !/ dia$/.test(o.sub)) o.sub = o.sub.replace(/ noite$/, '') + ' dia'
+  const tvde = o.cat === 'Mobilidade' && o.sub !== 'Transportes' && (/^TVDE/.test(o.sub || '') || TVDE_RE.test((o.desc || '') + ' ' + s))
+  if (tvde && /\bnoite\b/i.test(s)) o.sub = 'TVDE noite'
+  else if (tvde && /\bdia\b/i.test(s) && !/\bdia\s+\d/.test(s)) o.sub = 'TVDE dia'
   if (o.cat === INTERNO || INTERNO_RE.test(s)) {
     const wasArrow = !o.desc || o.desc === arrow(base.acc, base.to)
     const tr = transferAccs(s)

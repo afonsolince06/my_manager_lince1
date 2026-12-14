@@ -87,7 +87,7 @@ export function play ({ base, rows, tarefas, rotinas, feitos, resgates = [], hoj
       minCor = Math.min(minCor, cor)
     }
     // missões
-    const ctx = { rotHoje: rotHoje.length, rotFeitas, tarefas: tarefasDia[d] || 0, apostas: betDays.has(d), registos: rows.filter(r => r.data === d && (r.origem === 'registo' || r.origem === 'atalho')).length, gasto: gastoDia(rows, d), tvde: rows.some(r => r.data === d && r.categoria === 'Mobilidade' && /uber|bolt/i.test((r.subcategoria || '') + ' ' + (r.descricao || ''))) }
+    const ctx = { rotHoje: rotHoje.length, rotFeitas, tarefas: tarefasDia[d] || 0, apostas: betDays.has(d), registos: rows.filter(r => r.data === d && (r.origem === 'registo' || r.origem === 'atalho')).length, gasto: gastoDia(rows, d), tvde: rows.some(r => r.data === d && r.categoria === 'Mobilidade' && /uber|bolt|tvde/i.test((r.subcategoria || '') + ' ' + (r.descricao || ''))) }
     const ms = missoesDoDia(d, rotHoje.length > 0).map(k => { const p = MISSOES[k].f(ctx); const ok = p.v >= p.de; return { k, t: MISSOES[k].t, ...p, ok, pendente: d === hoje && p.fimDoDia } })
     let nOk = 0
     for (const m of ms) if (m.ok && !(m.pendente)) { nOk++; give(d, 'missao', MISSAO.xp, MISSAO.moedas, m.t) }

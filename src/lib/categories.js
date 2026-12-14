@@ -1,7 +1,7 @@
 // Categorias: as de gasto contam em "Gastaste"; as outras são fluxos à parte.
 export const CATS = [
   { id: 'Alimentação', nome: 'Refeições & cafetaria', cor: '#338ced', subs: ['Refeições IMS', 'Restaurantes', 'Cafetaria', 'Padaria', 'Take-away', 'Snacks', 'Cantina'] },
-  { id: 'Mobilidade', nome: 'Mobilidade', cor: '#e76624', subs: ['Uber dia', 'Uber noite', 'Bolt dia', 'Bolt noite', 'Transportes'] },
+  { id: 'Mobilidade', nome: 'Mobilidade', cor: '#e76624', subs: ['TVDE dia', 'TVDE noite', 'Transportes'] },
   { id: 'Educação', nome: 'Universidade', cor: '#00a888', subs: ['Propinas', 'Associações', 'Material'] },
   { id: 'Lazer', nome: 'Lazer & saídas', cor: '#d28e05', subs: ['Saídas', 'Eventos', 'Viagens', 'Barbeiro'] },
   { id: 'Desporto', nome: 'Desporto', cor: '#e24d8b', subs: ['Provas', 'Material', 'Outros'] },
@@ -22,6 +22,9 @@ export const catName = id => cat(id).nome
 export const isSpend = id => !cat(id).fluxo
 export const SPEND_CATS = CATS.filter(c => !c.fluxo)
 export const fluxoOf = id => cat(id).fluxo || 'gasto'
+
+// Uber e Bolt contam igual: só interessa se foi de dia ou à noite (a marca fica na descrição)
+export const TVDE_RE = /\b(uber|bolt|tvde)\b/i
 
 // aposta feita na tua conta com dinheiro de um amigo (ele manda, tu apostas, se ganhar devolves)
 export const POR_CONTA = 'Por conta de amigo'
