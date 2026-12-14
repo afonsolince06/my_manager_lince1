@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { useData } from '../lib/store.jsx'
-import { accountSeries, balanceContas, lastCheck, parseSaldo, totalSeries } from '../lib/balance.js'
+import { accountSeries, balanceContas, lastCheck, parseSaldo, totalSeries, acertosPendentes } from '../lib/balance.js'
 import { eur, eurS, fmtD, today } from '../lib/format.js'
 import { Section, Sheet, Money, toast } from './ui.jsx'
 
@@ -71,6 +71,7 @@ export default function Balance () {
           <li key={c}><span className="bal-acc"><span>{c}</span>{chk && <small>escreveste o saldo {desde(chk.last.quando)}{chk.diff ? ` · ${eurS(chk.diff)} por registar` : ''}</small>}</span><b className="num">{v == null ? '—' : eur(sel != null && s ? s[i].v : v)}</b></li>
         ) })}
       </ul>
+      <Acertos />
       <button className="btn primary" type="button" style={{ width: '100%', marginTop: 12 }} onClick={() => setEdit(true)}>Atualizar saldo</button>
       {edit && <SaldoSheet contas={contas} per={per} onClose={() => setEdit(false)} />}
     </Section>
@@ -87,7 +88,18 @@ function SaldoSheet ({ contas, per, onClose }) {
     if (bad.length) return toast('Não percebi o valor de ' + bad.map(b => b[0]).join(', ') + '.')
     if (!ch.length) return onClose()
     setBusy(true)
-    try { for (const [c, s] of ch) await D.addSaldo(c, parseSaldo(s)); toast(ch.length === 1 ? 'Saldo guardado.' : 'Saldos guardados.'); onClose() } catch (e) { toast('Não guardei: ' + e.message) }
+    try {
+      const dif = []
+      for (const [c, s] of ch) {
+        const ult = per[c]?.[per[c].length - 1]
+        const est = ult && ult.d === today() ? ult.v : null // só compara com a estimativa de hoje
+        const val = parseSaldo(s)
+        await D.addSaldo(c, val, est)
+        if (est != null && val !== est) dif.push(`${c} ${eurS(val - est)}`)
+      }
+      toast(dif.length ? `Guardado. Diferença ${dif.join(', ')}: fica para rever no fim do mês.` : (ch.length === 1 ? 'Saldo guardado, bate certo.' : 'Saldos guardados, batem certo.'))
+      onClose()
+    } catch (e) { toast('Não guardei: ' + e.message) }
     setBusy(false)
   }
   return (
@@ -100,5 +112,27 @@ function SaldoSheet ({ contas, per, onClose }) {
       ) })}
       <button className="btn primary" type="button" disabled={busy} style={{ width: '100%' }} onClick={save}>Guardar</button>
     </Sheet>
+  )
+}
+
+// diferenças entre o saldo que escreveste e as minhas contas, guardadas com o dia, para rever no fim do mês
+export function Acertos ({ titulo = true }) {
+  const D = useData()
+  const pend = acertosPendentes(D.reais)
+  if (!pend.length) return null
+  async function visto (id) { try { await D.marcarRevisto(id) } catch (e) { toast('Não marquei: ' + e.message) } }
+  return (
+    <div className="acertos">
+      {titulo && <p className="lbl">Para rever no fim do mês</p>}
+      <ul className="kv">
+        {pend.map(p => (
+          <li key={p.id}>
+            <span className="bal-acc"><span>{fmtD(p.dia)} · {p.conta}</span><small>escreveste {eur(p.valor_c)}, as contas davam {eur(p.estimado_c)}</small></span>
+            <span><b className={'num ' + (p.diff > 0 ? 'pos' : 'neg')}>{eurS(p.diff)}</b><button type="button" className="chip" onClick={() => visto(p.id)}>Já vi</button></span>
+          </li>
+        ))}
+      </ul>
+      <p className="note">{pend.some(p => p.diff < 0) ? 'A menos: falta registar alguma saída. ' : ''}{pend.some(p => p.diff > 0) ? 'A mais: falta registar alguma entrada (ou uma saída ficou registada a mais). ' : ''}No fim do mês confirmo com os extratos.</p>
+    </div>
   )
 }

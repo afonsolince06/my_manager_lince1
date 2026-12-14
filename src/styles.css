@@ -405,3 +405,7 @@ a{color:inherit;text-decoration:none}
 .sl-kpis>div{background:var(--card-2);border-radius:16px;padding:12px;display:grid;gap:2px}
 .sl-kpis small{font-size:.72rem;color:var(--ink-2)}
 .sl-kpis b{font-size:1.35rem}
+.acertos{margin-top:12px}
+.acertos .kv li>span:last-child{flex-direction:row;gap:8px}
+.alerta-fim{box-shadow:inset 0 0 0 1px var(--warn)}
+.alerta-fim .lbl{color:var(--warn);font-weight:600}

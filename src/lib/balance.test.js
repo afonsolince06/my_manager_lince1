@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { accountSeries, lastCheck, parseSaldo } from './balance.js'
+import { accountSeries, lastCheck, parseSaldo, acertosPendentes, alertaFimMes } from './balance.js'
 const sal = [{ conta: 'Revolut', inicio: '2026-11-01', fim: '2026-11-27', abertura_c: 1000, fecho_c: 1500 }]
 const all = [
   { conta: 'Revolut', data: '2026-11-10', valor_c: 700, origem: 'extrato' },
@@ -32,3 +32,24 @@ test('registos feitos depois de escreveres o saldo, no mesmo dia, contam', () =>
   const s = accountSeries(rows, [], reais, 'Revolut', '2026-12-04', '2026-12-06')
   assert.deepEqual(s.map(p => p.v), [7142 - 100, 10242, 9742])
 })
+
+{
+  const reais = [
+    { id: 1, conta: 'Santander', quando: '2026-12-05T10:00:00Z', valor_c: 216 },
+    { id: 3, conta: 'Santander', quando: '2026-12-14T09:15:00Z', valor_c: 1007, estimado_c: 597 },
+    { id: 4, conta: 'Revolut', quando: '2026-12-14T09:15:30Z', valor_c: 7191, estimado_c: 7068 },
+    { id: 5, conta: 'Revolut', quando: '2026-12-10T09:00:00Z', valor_c: 100, estimado_c: 100 },
+    { id: 6, conta: 'Revolut', quando: '2026-12-11T09:00:00Z', valor_c: 100, estimado_c: 50, revisto_em: '2026-12-12T00:00:00Z' }
+  ]
+  test('guarda só as diferenças por rever, com o dia', () => {
+    const p = acertosPendentes(reais)
+    assert.deepEqual(p.map(x => [x.id, x.diff, x.dia]), [[3, 410, '2026-12-14'], [4, 123, '2026-12-14']])
+  })
+  test('alerta nos últimos 3 dias do mês ou se ficou de um mês anterior', () => {
+    const p = acertosPendentes(reais)
+    assert.equal(alertaFimMes(p, '2026-12-14'), false)
+    assert.equal(alertaFimMes(p, '2026-12-29'), true)
+    assert.equal(alertaFimMes(p, '2027-01-03'), true)
+    assert.equal(alertaFimMes([], '2026-12-31'), false)
+  })
+}
