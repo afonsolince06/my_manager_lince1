@@ -6,7 +6,7 @@ import { MAX_COR, MISSAO, BAU, COMBOS, KO_XP } from '../lib/rpg.js'
 import { LIFE_PTS } from '../lib/life.js'
 import { catName } from '../lib/categories.js'
 import { eur, fmtD } from '../lib/format.js'
-import { Sheet, Seg, toast } from './ui.jsx'
+import { Section, Sheet, Seg, toast } from './ui.jsx'
 
 const label = e => ({
   semana: () => `${e.ok ? '' : 'Falhaste a '}semana até ${fmtD(e.d)} · ${budgetName(e.b, catName)}`,
@@ -52,7 +52,7 @@ export function Hud () {
   return (
     <>
       <Celebrate G={G} />
-      <section className="card hud">
+      <Section id="jogo" title="Jogo" right={`nível ${G.nivel} · ${'❤️'.repeat(G.coracoes)} · 🪙 ${G.moedas}`}>
         <button type="button" className="hud-top" onClick={() => setOpen('hist')}>
           <span className="g-lvl big">{G.nivel}</span>
           <span className="g-t"><b>{G.nome}</b><small>{G.xp} XP · faltam {G.falta} para o nível {G.nivel + 1}</small><span className="track"><i style={{ width: G.prog * 100 + '%' }} /></span></span>
@@ -76,7 +76,7 @@ export function Hud () {
           <button className="btn" type="button" onClick={() => setOpen('conq')}>🏅 Conquistas {G.conquistas.filter(c => c.quando).length}/{G.conquistas.length}</button>
           <button className="btn" type="button" onClick={() => setOpen('loja')}>🎁 Loja</button>
         </div>
-      </section>
+      </Section>
       {open && <GameSheet G={G} tab={open} onClose={() => setOpen(null)} />}
     </>
   )
