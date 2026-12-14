@@ -159,7 +159,7 @@ export default function Assistant () {
         {!visible.length && (
           <div className="hello">
             <p>Escreve ou dita o que gastaste ou recebeste. Mostro-te um cartão para confirmares antes de guardar. Também respondo a perguntas sobre as tuas contas.</p>
-            <p className="note">“Entrada” ou “recebi” = dinheiro que entra. Para corrigir, diz por exemplo “afinal foram 10”, “é entrada”, “foi ontem” ou “põe em Uber noite”.</p>
+            <p className="note">“Entrada” ou “recebi” = dinheiro que entra. Para corrigir, diz por exemplo “afinal foram 10”, “é entrada”, “foi ontem” ou “põe em TVDE noite”.</p>
             <div className="chips">{SUGS.map(s => <button key={s} type="button" className="chip" onClick={() => send(s)}>{s}</button>)}</div>
           </div>
         )}

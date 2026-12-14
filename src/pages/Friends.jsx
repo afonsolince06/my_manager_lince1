@@ -30,7 +30,7 @@ export function Friends () {
           <div><span>Recebeste</span><b className="num pos">{eur(ps.reduce((s, p) => s + p.rec, 0))}</b></div>
           <div><span>Por classificar</span><b className="num">{semCat}</b></div>
         </div>
-        {semCat > 0 && <p className="note">Toca num movimento e diz para que foi (ex.: Mobilidade › Uber noite, Refeições). Assim entra nos teus gastos certos.</p>}
+        {semCat > 0 && <p className="note">Toca num movimento e diz para que foi (ex.: Mobilidade › TVDE noite, Refeições). Assim entra nos teus gastos certos.</p>}
       </section>
       {cats.length > 0 && <section className="card"><div className="ch"><h2>Para que foi</h2></div>
         <ul className="kv">{cats.map(c => <li key={c.k}><span><span className="dot" style={{ background: cat(c.id).cor }} /> {c.id === 'Transferências & Grupo' ? 'Sem categoria' : catName(c.id)}{c.sub ? ' › ' + c.sub : ''} <small>· {c.n}</small></span><b className={'num ' + (c.v > 0 ? 'pos' : '')}>{eurS(c.v)}</b></li>)}</ul></section>}

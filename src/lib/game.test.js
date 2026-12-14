@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { events, score, monthStatus, limitFor } from './game.js'
 const b = { categoria: 'Mobilidade', subcategoria: '', limite_c: 3100, desde: '2026-12' } // 1 €/dia
-const r = (data, v, extra = {}) => ({ data, valor_c: v, categoria: 'Mobilidade', subcategoria: 'Uber noite', fluxo2: 'gasto', estado: 'confirmado', ...extra })
+const r = (data, v, extra = {}) => ({ data, valor_c: v, categoria: 'Mobilidade', subcategoria: 'TVDE noite', fluxo2: 'gasto', estado: 'confirmado', ...extra })
 test('limite proporcional', () => { assert.equal(limitFor(b, '2026-12-01', '2026-12-07'), 700) })
 test('semanas e mês dão pontos', () => {
   const rows = [r('2026-12-02', -500), r('2026-12-09', -900), r('2026-11-30', -9999), r('2026-12-03', -9999, { categoria: 'Lazer' })]

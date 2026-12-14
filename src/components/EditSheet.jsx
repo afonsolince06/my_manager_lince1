@@ -60,7 +60,7 @@ export default function EditSheet ({ r, onClose }) {
       <label className="field">Descrição<input value={f.descricao} onChange={e => set('descricao', e.target.value)} /></label>
       <div className="grid2">
         <label className="field">Categoria<select value={f.categoria} onChange={e => set('categoria', e.target.value)}>{CATS.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
-        <label className="field">Subcategoria<input list="subs" value={f.subcategoria} placeholder="ex.: Uber noite" onChange={e => set('subcategoria', e.target.value)} /><datalist id="subs">{subs.map(s => <option key={s} value={s} />)}</datalist></label>
+        <label className="field">Subcategoria<input list="subs" value={f.subcategoria} placeholder="ex.: TVDE noite" onChange={e => set('subcategoria', e.target.value)} /><datalist id="subs">{subs.map(s => <option key={s} value={s} />)}</datalist></label>
       </div>
       {subs.length > 0 && <div className="chips">{subs.map(s => <button key={s} type="button" className="chip" aria-pressed={f.subcategoria === s} onClick={() => set('subcategoria', f.subcategoria === s ? '' : s)}>{s}</button>)}</div>}
       <div className="grid2">
@@ -69,7 +69,7 @@ export default function EditSheet ({ r, onClose }) {
       </div>
       {par && <label className="field">{f.io === 'out' ? 'Entra em' : 'Sai de'}<select value={conta2} onChange={e => setConta2(e.target.value)}>{[...new Set([...D.contas, 'MB Way', 'Dinheiro', 'Outra', conta2])].map(c => <option key={c}>{c}</option>)}</select></label>}
       {par && <p className="note">Este movimento entre contas tem duas partes (a saída e a entrada). O que mudares aqui muda nas duas.</p>}
-      {f.pessoa && cat(f.categoria).fluxo === 'amigos' && <p className="note">Dica: escolhe para que foi (ex.: Mobilidade › Uber noite). Assim conta nesse gasto, e o que te devolvem desconta.</p>}
+      {f.pessoa && cat(f.categoria).fluxo === 'amigos' && <p className="note">Dica: escolhe para que foi (ex.: Mobilidade › TVDE noite). Assim conta nesse gasto, e o que te devolvem desconta.</p>}
       <label className="field">Nota<input value={f.nota} placeholder="opcional" onChange={e => set('nota', e.target.value)} /></label>
       {iguais.length > 0 && f.categoria !== r.categoria && <label className="check"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} /> Aplicar também aos outros {iguais.length} movimentos “{r.descricao}”</label>}
       <div className="row-btns">

@@ -11,7 +11,7 @@ test('valores por extenso', () => {
 })
 test('despesas simples', () => {
 
-  const u = parse('Uber 7,40 noite', P, now); assert.equal(u.sub, 'Uber noite'); assert.equal(u.io, 'out')
+  const u = parse('Uber 7,40 noite', P, now); assert.equal(u.sub, 'TVDE noite'); assert.equal(u.io, 'out')
   const c = parse('café 1,20 ontem na saudades', P, now); assert.equal(c.val, '1,20'); assert.equal(c.cat, 'Alimentação'); assert.equal(c.d, '2026-12-03'); assert.equal(c.desc, 'Café Saudade')
   const b = parse('gastei dois euros no bar da MS', P, now); assert.equal(b.val, '2'); assert.equal(b.cat, 'Alimentação'); assert.equal(b.sub, 'Refeições IMS'); assert.equal(b.desc, 'Bar IMS')
 })
@@ -30,7 +30,9 @@ test('correções', () => {
   const base = parse('Uber 7,40', P, now)
   assert.equal(patch('afinal foram 10', base, P, now).val, '10')
   assert.equal(patch('é entrada', base, P, now).io, 'in')
-  assert.equal(patch('foi à noite', base, P, now).sub, 'Uber noite')
+  assert.equal(patch('foi à noite', base, P, now).sub, 'TVDE noite')
+  assert.equal(patch('foi de dia', base, P, now).sub, 'TVDE dia')
+  assert.equal(parse('Bolt 5 noite', P, now).sub, 'TVDE noite'); assert.equal(patch('põe em Bolt noite', base, P, now).sub, 'TVDE noite')
   assert.equal(patch('foi ontem', base, P, now).d, '2026-12-03')
   assert.equal(patch('põe em lazer', base, P, now).cat, 'Lazer')
   assert.ok(isCorrection('afinal foram 10', base)); assert.ok(!isCorrection('entrada 20 mesada', base)); assert.ok(isCorrection('é entrada', base)); assert.ok(!isCorrection('quanto gastei em uber?', base))
