@@ -24,3 +24,6 @@ export const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(
 export const DIA_COMECA_H = 2
 export const diaDe = d => isoDay(new Date(new Date(d).getTime() - DIA_COMECA_H * 36e5))
 export const diaHoje = () => diaDe(Date.now())
+
+// ordena movimentos: dia mais recente primeiro; no mesmo dia, o mais recente (id maior) primeiro
+export const byDateDesc = (a, b) => (b.data || '').localeCompare(a.data || '') || (b.id || 0) - (a.id || 0)

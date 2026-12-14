@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Avatar, CatDot, Money } from './ui.jsx'
 import { catName } from '../lib/categories.js'
-import { dayLabel, fmtD } from '../lib/format.js'
+import { byDateDesc, dayLabel, fmtD } from '../lib/format.js'
 import EditSheet from './EditSheet.jsx'
 
 const ESTADO = { 'no extrato': 'no extrato', 'sem par': 'não está no extrato', 'por confirmar': 'por confirmar', confirmado: '' }
@@ -24,7 +24,7 @@ export function TxRow ({ r, onOpen, showDate }) {
 export function TxList ({ rows, grouped = true, limit = 60, empty = 'Sem movimentos.' }) {
   const [open, setOpen] = useState(null)
   const [n, setN] = useState(limit)
-  const R = rows.slice(0, n)
+  const R = (grouped ? [...rows].sort(byDateDesc) : rows).slice(0, n) // um só grupo por dia, do mais recente para o mais antigo
   const out = []
   if (grouped) {
     let day = null, cur = null
