@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BrowserRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { DataProvider, useData, useSession, ls } from './lib/store.jsx'
 import { supa } from './lib/supabase.js'
 import { Icon, Toaster, toast } from './components/ui.jsx'
@@ -15,6 +15,7 @@ import More from './pages/More.jsx'
 import Day from './pages/Day.jsx'
 import Sleep from './pages/Sleep.jsx'
 import Island from './components/Island.jsx'
+import Nav from './components/Nav.jsx'
 
 function useTheme () {
   const [t, setT] = useState(() => ls.get('tema', 'auto'))
@@ -25,7 +26,7 @@ function useTheme () {
   }, [t])
   return [t, setT]
 }
-function ScrollTop () { const { pathname } = useLocation(); useEffect(() => { window.scrollTo(0, 0) }, [pathname]); return null }
+function ScrollTop () { const { pathname } = useLocation(); useEffect(() => { window.scrollTo(0, 0); const r = document.documentElement; r.dataset.scrolled = ''; const m = document.querySelector('main.wrap'); if (m && r.dataset.dir) { m.classList.remove('slide-l', 'slide-r'); void m.offsetWidth; m.classList.add('slide-' + r.dataset.dir); r.dataset.dir = '' } }, [pathname]); return null }
 
 function Shell ({ theme, setTheme }) {
   const D = useData()
@@ -59,11 +60,7 @@ function Shell ({ theme, setTheme }) {
         </Routes>
       </main>
       <Island />
-      <nav className="tabs" aria-label="Secções">
-        {[['/', 'home', 'Início'], ['/dia', 'cal', 'Dia'], ['/projetos', 'folder', 'Projetos'], ['/dinheiro', 'euro', 'Dinheiro'], ['/assistente', 'chat', 'Assistente']].map(([to, ic, l]) => (
-          <NavLink key={to} to={to} end={to === '/'}><Icon n={ic} s={22} /><span>{l}</span></NavLink>
-        ))}
-      </nav>
+      <Nav />
     </>
   )
 }

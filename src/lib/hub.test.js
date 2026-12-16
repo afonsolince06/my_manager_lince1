@@ -49,3 +49,12 @@ test('intenções do assistente', () => {
   assert.equal(intent('Quanto gastei em Uber este mês?'), null)
   assert.equal(intent('Uber 7,40 noite'), null)
 })
+import { porArea, semanaAneis, transitadas } from './hub.js'
+test('planner: por área, semana e transitadas', () => {
+  const T = [{ id: 1, area: 'JDC', data: '2026-12-16', feito: true, feito_em: '2026-12-16T10:00:00Z' }, { id: 2, area: 'JDC', data: '2026-12-15', feito: false }, { id: 3, area: 'Pessoal', data: '2026-12-20', feito: false }]
+  const a = porArea(T, [{ id: 'JDC' }, { id: 'Pessoal' }], '2026-12-16')
+  assert.deepEqual(a.map(x => [x.feitas, x.total]), [[1, 2], [0, 0]])
+  const s = semanaAneis({ tarefas: T, rotinas: [], feitos: [], rows: [], limiteDiaC: 0 }, '2026-12-16')
+  assert.equal(s[0].d, '2026-12-14'); assert.equal(s[6].n, 1); assert.equal(s[2].score, 100)
+  assert.deepEqual(transitadas(T, '2026-12-16').map(t => t.id), [2])
+})

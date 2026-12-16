@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useData } from '../lib/store.jsx'
 import { areaInfo, diasEntre, faltamTxt, ativa } from '../lib/hub.js'
 import { parseNote, toggleLine, checkCount } from '../lib/notes.js'
@@ -46,6 +46,12 @@ export default function Projects () {
   const D = useData(); const areas = useAreas()
   const [novo, setNovo] = useState(false); const [nota, setNota] = useState(null)
   const [ver, setVer] = useState('ativos')
+  const [sp, setSp] = useSearchParams()
+  useEffect(() => { // atalhos: ?novo=1 abre um projeto novo; ?nota=novo ou ?nota=<id> abre uma nota
+    if (sp.get('novo')) setNovo(true)
+    const nq = sp.get('nota'); if (nq) setNota(nq === 'novo' ? { id: null, titulo: '', corpo: '', area: D.area || '' } : D.notas.find(x => String(x.id) === nq) || null)
+    if (sp.get('novo') || nq) setSp({}, { replace: true })
+  }, [sp])
   const P = D.projetos.filter(p => (!D.area || p.area === D.area) && (ver === 'todos' ? true : ver === 'entregues' ? ['entregue', 'arquivado'].includes(p.estado) : !['entregue', 'arquivado'].includes(p.estado)))
   const N = D.notas.filter(n => !D.area || n.area === D.area)
   const grupos = [...areas, { id: '', e: '📁' }].map(a => ({ a, P: P.filter(p => (p.area || '') === a.id).sort((x, y) => (x.prazo || '9999').localeCompare(y.prazo || '9999')) })).filter(g => g.P.length)
