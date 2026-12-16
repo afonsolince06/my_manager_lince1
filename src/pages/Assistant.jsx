@@ -6,6 +6,32 @@ import { CATS, SPEND_CATS, cat, catName } from '../lib/categories.js'
 import { efeito, summary } from '../lib/model.js'
 import { cents, eur, eurS, fmtD, norm, today } from '../lib/format.js'
 import { Icon, Seg, toast } from '../components/ui.jsx'
+import { intent, planoMsg, semanaTxt, focoTxt, prazosTxt } from '../lib/assist.js'
+import { useEventos } from '../lib/useCalendar.js'
+import { diaHoje } from '../lib/format.js'
+import { porDia } from '../lib/hub.js'
+import { useNavigate } from 'react-router-dom'
+
+const QUICK = ['✨ Planeia o meu dia', '🎯 Em que me devo focar?', '⏳ Próximos prazos', '📊 Resumo da semana', '🚕 Quanto gastei em TVDE este mês?', '🎲 Saldo das apostas?']
+
+function PlanCard ({ m, onApply }) {
+  const nav = useNavigate()
+  if (!m.blocos.length) return <div className="bub bot">Não tens tarefas para hoje nem eventos para o resto do dia. Queres criar algumas? Diz-me ou usa a Início › Nova tarefa.</div>
+  const sug = m.blocos.filter(b => b.sugerido)
+  return (
+    <div className="xcard plan">
+      <div className="xc-top"><span className="k">🗓️ O teu dia, planeado</span><span className="pill-n">{m.blocos.length} blocos</span></div>
+      <ul className="pl">{m.blocos.map((b, i) => <li key={i} className={b.tipo}><span className="num">{b.h}</span><i /><span><b>{b.titulo}</b><small>{b.tipo === 'evento' ? `até ${b.hFim} · calendário` : b.sugerido ? `${b.hFim} · sugerido${b.prioridade ? ' · prioridade ' + ['', 'baixa', 'média', 'alta'][b.prioridade] : ''}` : 'hora marcada'}</small></span></li>)}</ul>
+      {m.sobra.length > 0 && <p className="note">Não coube hoje: {m.sobra.join(', ')}.</p>}
+      {m.state === 'applied' ? <p className="ok">✓ Horas guardadas nas tarefas.</p> : (
+        <div className="xc-acts">
+          <button type="button" className="btn" onClick={() => nav('/dia')}>Ajustar</button>
+          {sug.length > 0 && <button type="button" className="btn primary" onClick={onApply}>Pôr estas horas</button>}
+        </div>
+      )}
+    </div>
+  )
+}
 
 const SUGS = ['Uber 7,40 noite', 'Café 1,20 Saudade', 'Entrada 120 mesada', 'Recebi 6 da Ana do jantar', 'Quanto gastei em Uber este mês?', 'Saldo das apostas?']
 const store = { get: () => { try { return JSON.parse(sessionStorage.getItem('chat') || '[]') } catch { return [] } }, set: v => { try { sessionStorage.setItem('chat', JSON.stringify(v.slice(-40))) } catch {} } }
@@ -79,6 +105,7 @@ function Card ({ m, onChange, onAdd, onCancel, pessoas }) {
 
 export default function Assistant () {
   const D = useData()
+  const cal = useEventos(D.prefs.calendarios || [])
   const [sp, setSp] = useSearchParams()
   const [msgs, setMsgsRaw] = useState(store.get)
   const setMsgs = f => setMsgsRaw(ms => { const v = typeof f === 'function' ? f(ms) : f; store.set(v); return v })
@@ -94,6 +121,7 @@ export default function Assistant () {
     sp.delete('inbox'); setSp(sp, { replace: true })
   }, [sp, D.inboxWait])
 
+  useEffect(() => { const q = sp.get('q'); if (!q) return; sp.delete('q'); setSp(sp, { replace: true }); setTimeout(() => send(q), 0) }, [sp])
   const pendingIdx = () => { for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].who === 'card' && msgs[i].state !== 'replaced') return msgs[i].state === 'pending' ? i : -1; return -1 }
   function answer (t) {
     const q = parseQuestion(t)
@@ -115,9 +143,28 @@ export default function Assistant () {
     const parts = Object.entries(subs).filter(([, x]) => x).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, x]) => `${k} ${eur(x)}`).join(', ')
     return `${q.io === 'in' ? 'Recebeste' : 'Gastaste'} ${eur(v)} em ${terms.join(' e ')} ${q.label} (${hit.length} movimentos${parts && Object.keys(subs).length > 1 ? ': ' + parts : ''}).`
   }
+  function personal (t) {
+    const k = intent(t); if (!k) return null
+    const hoje = diaHoje(); const now = new Date()
+    if (k === 'plano') return planoMsg({ eventos: cal.ev.filter(e => e.dia === hoje), tarefas: D.tarefas, hoje, agoraMin: now.getHours() * 60 + now.getMinutes() })
+    const rows = D.all.filter(r => r.estado !== 'no extrato')
+    const pd = porDia(rows, D.orcamentos, hoje)
+    if (k === 'semana') return { who: 'bot', text: semanaTxt({ rows, tarefas: D.tarefas, sono: D.sono, ctx: { tarefas: D.tarefas, rotinas: D.rotinas, feitos: D.feitos, rows, limiteDiaC: pd ? Math.round(pd.limite / 30) : 0 } }, hoje) }
+    if (k === 'foco') return { who: 'bot', text: focoTxt({ tarefas: D.tarefas, projetos: D.projetos, hoje }) }
+    return { who: 'bot', text: prazosTxt({ tarefas: D.tarefas, projetos: D.projetos, hoje }) }
+  }
+  async function applyPlan (i) {
+    const m = msgs[i]; const hoje = diaHoje()
+    try {
+      for (const b of m.blocos.filter(b => b.sugerido && b.id)) await D.updateTarefa(b.id, { hora: b.h, data: hoje })
+      setMsgs(ms => ms.map((x, j) => (j === i ? { ...x, state: 'applied' } : x))); toast('Horas guardadas.')
+    } catch (e) { toast('Não guardei: ' + e.message) }
+  }
   function send (raw) {
-    const t = (raw ?? text).trim(); if (!t) return
+    const t = (raw ?? text).replace(/^[^\p{L}\d]+/u, '').trim(); if (!t) return
     setText('')
+    const pm = personal(t)
+    if (pm) { setMsgs(ms => [...ms, { who: 'me', text: t }, pm]); return }
     const pi = pendingIdx()
     if (pi >= 0 && isCorrection(t, msgs[pi].o)) {
       const o = patch(t, msgs[pi].o, ctx)
@@ -158,6 +205,8 @@ export default function Assistant () {
       <div className="chat">
         {!visible.length && (
           <div className="hello">
+            <p className="hi-big">Como te posso ajudar hoje?</p>
+            <div className="hi-grid">{[['✨', 'Planeia o meu dia', 'Blocos com as tarefas e o calendário'], ['🎯', 'Em que me devo focar?', 'O mais urgente primeiro'], ['🎤', 'Registar um gasto', 'Ex.: Uber 7,40 noite'], ['📊', 'Resumo da semana', 'Gastos, tarefas e sono']].map(([e, t, d]) => <button key={t} type="button" className="qa" onClick={() => (t === 'Registar um gasto' ? document.querySelector('.composer input')?.focus() : send(t))}><span className="qa-e">{e}</span><b>{t}</b><small>{d}</small></button>)}</div>
             <p>Escreve ou dita o que gastaste ou recebeste. Mostro-te um cartão para confirmares antes de guardar. Também respondo a perguntas sobre as tuas contas.</p>
             <p className="note">“Entrada” ou “recebi” = dinheiro que entra. Para corrigir, diz por exemplo “afinal foram 10”, “é entrada”, “foi ontem” ou “põe em TVDE noite”.</p>
             <div className="chips">{SUGS.map(s => <button key={s} type="button" className="chip" onClick={() => send(s)}>{s}</button>)}</div>
@@ -167,10 +216,12 @@ export default function Assistant () {
           const i = msgs.indexOf(m)
           if (m.who === 'me') return <div key={k} className="bub me">{m.text}</div>
           if (m.who === 'bot') return <div key={k} className="bub bot">{m.text}</div>
+          if (m.who === 'plan') return <PlanCard key={k} m={m} onApply={() => applyPlan(i)} />
           return <Card key={k} m={m} pessoas={D.pessoas} onChange={o => setMsgs(ms => ms.map((x, j) => (j === i ? { ...x, o } : x)))} onAdd={() => add(i)} onCancel={() => setMsgs(ms => ms.map((x, j) => (j === i ? { ...x, state: 'cancelled' } : x)))} />
         })}
         <div ref={end} />
       </div>
+ <div className="qchips">{QUICK.map(q => <button key={q} type="button" className="chip" onClick={() => send(q)}>{q}</button>)}</div>
       <form className="composer" onSubmit={e => { e.preventDefault(); send() }}>
         <input value={text} enterKeyHint="send" placeholder="Ex.: Uber 7,40 noite" aria-label="Mensagem" onChange={e => setText(e.target.value)} />
         <button type="button" className={'ibtn' + (rec ? ' rec' : '')} aria-label={rec ? 'Parar' : 'Ditar'} onClick={mic}><Icon n="mic" /></button>

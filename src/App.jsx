@@ -4,7 +4,9 @@ import { DataProvider, useData, useSession, ls } from './lib/store.jsx'
 import { supa } from './lib/supabase.js'
 import { Icon, Toaster, toast } from './components/ui.jsx'
 import Login from './pages/Login.jsx'
-import Home from './pages/Home.jsx'
+import Hub from './pages/Hub.jsx'
+import Money from './pages/Money.jsx'
+import Projects, { ProjectPage } from './pages/Projects.jsx'
 import Movements from './pages/Movements.jsx'
 import { Friends, Person } from './pages/Friends.jsx'
 import Category from './pages/Category.jsx'
@@ -41,7 +43,10 @@ function Shell ({ theme, setTheme }) {
       <ScrollTop />
       <main className="wrap">
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Hub />} />
+          <Route path="/dinheiro" element={<Money />} />
+          <Route path="/projetos" element={<Projects />} />
+          <Route path="/projetos/:id" element={<ProjectPage />} />
           <Route path="/movimentos" element={<Movements />} />
           <Route path="/amigos" element={<Friends />} />
           <Route path="/amigos/:nome" element={<Person />} />
@@ -50,12 +55,12 @@ function Shell ({ theme, setTheme }) {
           <Route path="/sono" element={<Sleep />} />
           <Route path="/assistente" element={<Assistant />} />
           <Route path="/mais" element={<More theme={theme} setTheme={setTheme} />} />
-          <Route path="*" element={<Home />} />
+          <Route path="*" element={<Hub />} />
         </Routes>
       </main>
       <Island />
       <nav className="tabs" aria-label="Secções">
-        {[['/', 'home', 'Início'], ['/dia', 'cal', 'Dia'], ['/movimentos', 'list', 'Movimentos'], ['/amigos', 'users', 'Amigos'], ['/assistente', 'chat', 'Assistente']].map(([to, ic, l]) => (
+        {[['/', 'home', 'Início'], ['/dia', 'cal', 'Dia'], ['/projetos', 'folder', 'Projetos'], ['/dinheiro', 'euro', 'Dinheiro'], ['/assistente', 'chat', 'Assistente']].map(([to, ic, l]) => (
           <NavLink key={to} to={to} end={to === '/'}><Icon n={ic} s={22} /><span>{l}</span></NavLink>
         ))}
       </nav>

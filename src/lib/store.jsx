@@ -34,6 +34,10 @@ export function DataProvider ({ children }) {
   const [resgates, setResgates] = useState([])
   const [correcoes, setCorrecoes] = useState([])
   const [sono, setSono] = useState([])
+  const [projetos, setProjetos] = useState([])
+  const [notas, setNotas] = useState([])
+  const [area, setAreaRaw] = useState(() => ls.get('area', ''))
+  const setArea = a => { setAreaRaw(a); ls.set('area', a) }
   const [inboxWait, setInboxWait] = useState([])
   const [error, setError] = useState('')
   const [month, setMonthRaw] = useState(() => ls.get('mes', ''))
@@ -54,6 +58,8 @@ export function DataProvider ({ children }) {
     const [t, r, f, pf, rc, rg] = await Promise.all([supa.from('tarefas').select('*').order('id'), supa.from('rotinas').select('*').order('id'), supa.from('rotina_feitos').select('*').gte('dia', since.toISOString().slice(0, 10)), supa.from('preferencias').select('*'), supa.from('recompensas').select('*').order('custo'), supa.from('resgates').select('*').order('quando')])
     const sinceS = new Date(); sinceS.setDate(sinceS.getDate() - 400)
     const sn = await supa.from('sono').select('*').gte('dia', sinceS.toISOString().slice(0, 10)).order('dia')
+    const [pj, nt] = await Promise.all([supa.from('projetos').select('*').order('id'), supa.from('notas').select('*').order('editado', { ascending: false })])
+    setProjetos(pj.data || []); setNotas(nt.data || [])
     setSono(sn.data || []) // se a tabela ainda não existir, fica vazio e o resto do site funciona
     setTarefas(t.data || []); setRotinas(r.data || []); setFeitos(f.data || []); setPrefs(Object.fromEntries((pf.data || []).map(x => [x.chave, x.valor]))); setRecompensas(rc.data || []); setResgates(rg.data || [])
     setRows(all) // por último: o ecrã só aparece com tudo carregado (o jogo não vê dados a meio)
@@ -95,7 +101,7 @@ export function DataProvider ({ children }) {
     const mesAnterior = rec.rows.filter(r => monthOf(r.data) === pm && inConta(r))
     return {
       loading: rows === null, error, all: rec.rows, fimExtrato: rec.fimExtrato, months: mList, month: m, setMonth, conta, setConta, contas, pessoas,
-      doMes, mesAnterior, mesAnteriorK: pm, orcamentos: orc, tarefas, rotinas, feitos, prefs, recompensas, resgates, sono, saldos, reais, correcoes, inboxWait, setInboxWait, reload: load,
+      doMes, mesAnterior, mesAnteriorK: pm, orcamentos: orc, tarefas, rotinas, feitos, prefs, recompensas, resgates, sono, saldos, reais, correcoes, inboxWait, setInboxWait, reload: load, projetos, notas, area, setArea,
       importInbox: () => importInbox(pessoas, correcoes),
       async add (row) { const { data, error } = await supa.from('movimentos').insert(row).select().single(); if (error) throw error; setRows(rs => [data, ...rs]); return data },
       async update (id, patch) { const { data, error } = await supa.from('movimentos').update({ ...patch, editado: new Date().toISOString() }).eq('id', id).select().single(); if (error) throw error; setRows(rs => rs.map(r => (r.id === id ? data : r))); return data },
@@ -121,9 +127,15 @@ export function DataProvider ({ children }) {
       async addRecompensa (r) { const { data, error } = await supa.from('recompensas').insert(r).select().single(); if (error) throw error; setRecompensas(rs => [...rs, data].sort((a, b) => a.custo - b.custo)); return data },
       async tirarRecompensa (id) { const { error } = await supa.from('recompensas').update({ ativo: false }).eq('id', id); if (error) throw error; setRecompensas(rs => rs.map(r => (r.id === id ? { ...r, ativo: false } : r))) },
       async resgatar (r) { const { data, error } = await supa.from('resgates').insert({ recompensa_id: r.id, titulo: r.titulo, custo: r.custo }).select().single(); if (error) throw error; setResgates(rs => [...rs, data]); return data },
+      async addProjeto (p) { const { data, error } = await supa.from('projetos').insert(p).select().single(); if (error) throw error; setProjetos(ps => [...ps, data]); return data },
+      async updateProjeto (id, p) { const { data, error } = await supa.from('projetos').update({ ...p, editado: new Date().toISOString() }).eq('id', id).select().single(); if (error) throw error; setProjetos(ps => ps.map(x => (x.id === id ? data : x))); return data },
+      async removeProjeto (id) { const { error } = await supa.from('projetos').delete().eq('id', id); if (error) throw error; setProjetos(ps => ps.filter(x => x.id !== id)) },
+      async addNota (n) { const { data, error } = await supa.from('notas').insert(n).select().single(); if (error) throw error; setNotas(ns => [data, ...ns]); return data },
+      async updateNota (id, p) { const { data, error } = await supa.from('notas').update({ ...p, editado: new Date().toISOString() }).eq('id', id).select().single(); if (error) throw error; setNotas(ns => [data, ...ns.filter(x => x.id !== id)]); return data },
+      async removeNota (id) { const { error } = await supa.from('notas').delete().eq('id', id); if (error) throw error; setNotas(ns => ns.filter(x => x.id !== id)) },
       async markInbox (id) { await supa.from('registos_inbox').update({ processado: true }).eq('id', id); setInboxWait(w => w.filter(x => x.id !== id)) }
     }
-  }, [rows, orc, tarefas, rotinas, feitos, prefs, recompensas, resgates, sono, saldos, reais, correcoes, inboxWait, month, conta, error, load, importInbox])
+  }, [rows, orc, projetos, notas, area, tarefas, rotinas, feitos, prefs, recompensas, resgates, sono, saldos, reais, correcoes, inboxWait, month, conta, error, load, importInbox])
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>
 }
