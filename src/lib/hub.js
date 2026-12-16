@@ -159,3 +159,19 @@ export function semana ({ rows, tarefas, sono, ctx }, fimD) {
   const sc = []; for (let d = ini; d <= fimD; d = addDays(d, 1)) sc.push(dayScore({ ...ctx, d }).score)
   return { ini, fim: fimD, gasto, feitas, sonoMed, score: avg(sc) == null ? null : Math.round(avg(sc)) }
 }
+
+// ---------- hoje por área (estilo planner: Work 50%, Fitness 100%…) ----------
+export function porArea (tarefas, areas, hoje) {
+  return areas.map(a => {
+    const T = tarefas.filter(t => ativa(t) && t.area === a.id && ((t.data && t.data <= hoje && !t.feito) || (t.feito && t.feito_em && (t.data === hoje || t.feito_em.slice(0, 10) === hoje))))
+    const feitas = T.filter(t => t.feito).length
+    return { ...a, feitas, total: T.length, pct: T.length ? feitas / T.length : null, prox: T.filter(t => !t.feito).sort((x, y) => (y.prioridade || 0) - (x.prioridade || 0)).slice(0, 3) }
+  })
+}
+// ---------- semana em anéis ----------
+export function semanaAneis (ctx, hoje) {
+  const x = new Date(hoje + 'T12:00'); const seg = addDays(hoje, -((x.getDay() + 6) % 7))
+  return Array.from({ length: 7 }, (_, i) => { const d = addDays(seg, i); const n = ctx.tarefas.filter(t => ativa(t) && t.data === d).length; return { d, futuro: d > hoje, n, ...(d <= hoje ? dayScore({ ...ctx, d }) : { score: null, parts: [] }) } })
+}
+// ---------- transitadas (atrasadas) ----------
+export const transitadas = (tarefas, hoje) => tarefas.filter(t => !t.feito && ativa(t) && t.data && t.data < hoje).sort((a, b) => a.data.localeCompare(b.data))

@@ -11,6 +11,7 @@ import { useEventos } from '../lib/useCalendar.js'
 import { diaHoje } from '../lib/format.js'
 import { porDia } from '../lib/hub.js'
 import { useNavigate } from 'react-router-dom'
+import Me from '../components/Me.jsx'
 
 const QUICK = ['✨ Planeia o meu dia', '🎯 Em que me devo focar?', '⏳ Próximos prazos', '📊 Resumo da semana', '🚕 Quanto gastei em TVDE este mês?', '🎲 Saldo das apostas?']
 
@@ -201,11 +202,11 @@ export default function Assistant () {
   const visible = msgs.filter(m => m.state !== 'replaced')
   return (
     <div className="chat-page">
-      <header className="top"><div className="top-r1"><h1 className="ptitle">Assistente</h1>{msgs.length > 0 && <button className="linkbtn" type="button" onClick={() => setMsgs([])}>Nova conversa</button>}</div></header>
+      <header className="top"><div className="top-r1"><h1 className="ptitle as-t"><Me size={34} />Assistente</h1>{msgs.length > 0 && <button className="linkbtn" type="button" onClick={() => setMsgs([])}>Nova conversa</button>}</div></header>
       <div className="chat">
         {!visible.length && (
           <div className="hello">
-            <p className="hi-big">Como te posso ajudar hoje?</p>
+            <div className="hi-top"><Me size={76} className="bob" /><p className="hi-big">Olá{D.prefs.nome ? ', ' + D.prefs.nome : ''}! Como te posso ajudar hoje?</p></div>
             <div className="hi-grid">{[['✨', 'Planeia o meu dia', 'Blocos com as tarefas e o calendário'], ['🎯', 'Em que me devo focar?', 'O mais urgente primeiro'], ['🎤', 'Registar um gasto', 'Ex.: Uber 7,40 noite'], ['📊', 'Resumo da semana', 'Gastos, tarefas e sono']].map(([e, t, d]) => <button key={t} type="button" className="qa" onClick={() => (t === 'Registar um gasto' ? document.querySelector('.composer input')?.focus() : send(t))}><span className="qa-e">{e}</span><b>{t}</b><small>{d}</small></button>)}</div>
             <p>Escreve ou dita o que gastaste ou recebeste. Mostro-te um cartão para confirmares antes de guardar. Também respondo a perguntas sobre as tuas contas.</p>
             <p className="note">“Entrada” ou “recebi” = dinheiro que entra. Para corrigir, diz por exemplo “afinal foram 10”, “é entrada”, “foi ontem” ou “põe em TVDE noite”.</p>
@@ -215,8 +216,8 @@ export default function Assistant () {
         {visible.map((m, k) => {
           const i = msgs.indexOf(m)
           if (m.who === 'me') return <div key={k} className="bub me">{m.text}</div>
-          if (m.who === 'bot') return <div key={k} className="bub bot">{m.text}</div>
-          if (m.who === 'plan') return <PlanCard key={k} m={m} onApply={() => applyPlan(i)} />
+          if (m.who === 'bot') return <div key={k} className="botrow"><Me size={30} /><div className="bub bot">{m.text}</div></div>
+          if (m.who === 'plan') return <div key={k} className="botrow wide"><Me size={30} /><PlanCard m={m} onApply={() => applyPlan(i)} /></div>
           return <Card key={k} m={m} pessoas={D.pessoas} onChange={o => setMsgs(ms => ms.map((x, j) => (j === i ? { ...x, o } : x)))} onAdd={() => add(i)} onCancel={() => setMsgs(ms => ms.map((x, j) => (j === i ? { ...x, state: 'cancelled' } : x)))} />
         })}
         <div ref={end} />

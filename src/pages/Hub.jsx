@@ -2,14 +2,19 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useData } from '../lib/store.jsx'
 import { useEventos } from '../lib/useCalendar.js'
-import { porDia, scoreSeries, weekDelta, monthMap, prazos as prazosOf, renovacoes, aSeguir, semana, faltamTxt, TIPOS, areaInfo, addDays } from '../lib/hub.js'
+import { porDia, scoreSeries, weekDelta, monthMap, prazos as prazosOf, renovacoes, aSeguir, semana, faltamTxt, TIPOS, areaInfo, addDays, porArea, semanaAneis, transitadas } from '../lib/hub.js'
 import { diaHoje, fmtD, eur, MESES, monthOf } from '../lib/format.js'
 import { Icon, Section, toast } from '../components/ui.jsx'
-import { AreaBar } from '../components/Areas.jsx'
+import { AreaBar, useAreas } from '../components/Areas.jsx'
 import { NewTaskSheet } from '../components/Tasks.jsx'
 import { ProjectCard } from './Projects.jsx'
 import { useGame } from '../lib/useGame.js'
 
+function Ring ({ v, size = 36, label, hoje, fut }) {
+  const r = (size - 5) / 2, c = 2 * Math.PI * r
+  return <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className={'wk-r' + (hoje ? ' hoje' : '') + (fut ? ' fut' : '')} aria-hidden="true"><circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--track)" strokeWidth="3.5" />{v != null && <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={v >= 80 ? 'var(--pos)' : v >= 50 ? 'var(--accent)' : 'var(--warn)'} strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${c * v / 100} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />}<text x="50%" y="53%" textAnchor="middle" dominantBaseline="middle" fontSize="12" fontWeight="600" fill="currentColor">{label}</text></svg>
+}
+const DS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
 const saud = h => (h < 6 ? 'Boa noite' : h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite')
 const daysIn = m => { const [y, mm] = m.split('-').map(Number); return new Date(y, mm, 0).getDate() }
@@ -44,6 +49,12 @@ export default function Hub () {
   const serie = useMemo(() => scoreSeries(ctx, hoje, 14), [D.tarefas, D.rotinas, D.feitos, rows, pd, hoje, D.area])
   const delta = useMemo(() => weekDelta(ctx, hoje), [serie])
   const sc = serie[serie.length - 1]
+  const areasL = useAreas()
+  const sem = useMemo(() => semanaAneis(ctx, hoje), [serie])
+  const pa = porArea(D.tarefas, D.area ? areasL.filter(a => a.id === D.area) : areasL, hoje)
+  const trans = transitadas(tarefasA, hoje)
+  async function paraHoje (T) { try { for (const t of T) await D.updateTarefa(t.id, { data: hoje }); toast(T.length === 1 ? 'Passou para hoje.' : `${T.length} tarefas passaram para hoje.`) } catch (e) { toast('Não guardei: ' + e.message) } }
+  async function feita (t) { try { await D.updateTarefa(t.id, { feito: true, feito_em: new Date().toISOString(), estado: 'feita' }); toast(`+${t.pontos} ${t.pontos === 1 ? 'ponto' : 'pontos'}. Boa!`) } catch (e) { toast('Não guardei: ' + e.message) } }
   const mapa = useMemo(() => monthMap(ctx, monthOf(hoje), hoje), [serie])
   const projAtivos = D.projetos.filter(p => (!D.area || p.area === D.area) && !['entregue', 'arquivado'].includes(p.estado))
   const pz = prazosOf(tarefasA, projAtivos, hoje, 30)
@@ -69,10 +80,11 @@ export default function Hub () {
       <header className="top hub-top">
         <div className="top-r1">
           <div className="hello-h"><p className="lbl">{DIAS[wd][0].toUpperCase() + DIAS[wd].slice(1)}, {+hoje.slice(8)} de {MESES[+hoje.slice(5, 7) - 1]}</p><h1 className="ptitle">{saud(now.getHours())}{nome ? ', ' + nome : ''}</h1></div>
-          <div className="hub-ic"><Link className="ibtn" to="/dia" aria-label="Jogo"><span className="lvl-dot">{G.nivel}</span></Link><Link className="ibtn" to="/mais" aria-label="Mais"><Icon n="more" /></Link></div>
+          <div className="hub-ic"><Link className="ibtn" to="/dia" aria-label="Jogo"><span className="lvl-dot">{G.nivel}</span></Link><button className="ibtn" type="button" aria-label="Menu" onClick={() => dispatchEvent(new Event('open-drawer'))}><Icon n="menu" /></button></div>
         </div>
         <AreaBar />
       </header>
+      <div className="hub-body">
 
       <section className="card score" onClick={() => nav('/dia')}>
         <p className="lbl">Pontuação de hoje{D.area ? ' · ' + D.area : ''}</p>
@@ -81,6 +93,26 @@ export default function Hub () {
         <Spark s={serie} />
         <div className="sc-parts">{sc.parts.length ? sc.parts.map(p => <span key={p.k}>{p.k} <b>{Math.round(p.v * 100)}%</b></span>) : <span>Cria rotinas, tarefas para hoje ou orçamentos para teres pontuação.</span>}</div>
       </section>
+
+      <section className="card wk">
+        <div className="wk-row">{sem.map((x, i) => <button key={x.d} type="button" className="wk-d" onClick={() => nav('/dia')} aria-label={`${DS[i]}: ${x.score ?? 'sem dados'}`}><small>{DS[i]}</small><Ring v={x.score} label={+x.d.slice(8)} hoje={x.d === hoje} fut={x.futuro} /><i>{x.n ? `${x.n} tar.` : ''}</i></button>)}</div>
+      </section>
+
+      <div className="agrid">{pa.map(a => (
+        <section key={a.id} className="card acard" style={{ '--ac': a.cor }} onClick={() => D.setArea(D.area === a.id ? '' : a.id)}>
+          <div className="ac-h"><span>{a.e} {a.id}</span><b className="num">{a.pct == null ? '—' : Math.round(a.pct * 100) + '%'}</b></div>
+          <span className="track"><i style={{ width: (a.pct || 0) * 100 + '%', background: 'var(--ac)' }} /></span>
+          <small>{a.total ? `${a.feitas} de ${a.total} hoje` : 'Nada para hoje'}</small>
+          {a.prox.length > 0 && <ul>{a.prox.map(t => <li key={t.id}><button type="button" className="ac-ck" aria-label="Marcar como feita" onClick={e => { e.stopPropagation(); feita(t) }} /><span>{t.titulo}</span></li>)}</ul>}
+        </section>))}
+      </div>
+
+      {trans.length > 0 && (
+        <Section id="h-trans" title="Ficaram para trás" right={trans.length}>
+          <ul className="carry">{trans.slice(0, 6).map(t => <li key={t.id}><span className="c-t"><b>{t.titulo}</b><small>era para {fmtD(t.data)}{t.area ? ' · ' + areaInfo(t.area).e + ' ' + t.area : ''}</small></span><button type="button" className="chip" onClick={() => paraHoje([t])}>Para hoje</button></li>)}</ul>
+          {trans.length > 1 && <button className="btn" type="button" style={{ width: '100%', marginTop: 10 }} onClick={() => paraHoje(trans)}>Passar as {trans.length} para hoje</button>}
+        </Section>
+      )}
 
       <section className="card next">
         <div className="ch"><h2>A seguir</h2><Link className="hint" to="/dia">ver o dia</Link></div>
@@ -150,6 +182,7 @@ export default function Hub () {
         <p className="note">Verde mais forte = dia mais cumprido (rotinas, tarefas do dia e gasto dentro do limite).</p>
       </Section>
 
+      </div>
       {novo && <NewTaskSheet preset={novo} onClose={() => setNovo(null)} />}
     </>
   )
