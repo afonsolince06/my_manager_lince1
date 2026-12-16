@@ -3,6 +3,9 @@
 Site pessoal (React + Vite) para ver e registar o dinheiro. Os dados ficam no Supabase com login, e só a tua conta (tabela `donos`) os pode ler.
 
 ## Páginas
+- **Início** (assistente pessoal): saudação, pontuação do dia (rotinas, tarefas do dia e gasto dentro do limite) com mini gráfico e comparação com a semana passada, "A seguir" (calendário, tarefas com hora, prazos, subscrições a renovar), ações rápidas, "podes gastar X € por dia", prazos e exames com contagem decrescente, projetos, revisão da semana (domingo/segunda) e mapa do mês. Filtro por área (Pessoal, Universidade, JDC) no topo.
+- **Projetos**: projetos por área com estado, prazo, cor, tarefas e notas com checklist (`- [ ]`); notas soltas. Tabelas `projetos` e `notas`.
+- **Dinheiro**: o antigo Início (gastos do mês, orçamentos, saldo, amigos) + gráfico do ritmo do mês contra o orçamento.
 - **Início**: o que gastaste no mês, por confirmar, para onde foi o dinheiro, como mudou o saldo de cada conta, amigos e últimos movimentos. Todas as secções abrem e fecham.
 - **Movimentos**: pesquisa, filtros e edição (toca num movimento).
 - **Amigos**: quanto enviaste/recebeste a cada pessoa e para que foi (categoria › subcategoria, ex.: Mobilidade › Uber noite).

@@ -21,7 +21,7 @@ export default function Category () {
   return (
     <>
       <TopBar />
-      <Link className="back" to="/"><Icon n="left" s={18} />Início</Link>
+      <Link className="back" to="/dinheiro"><Icon n="left" s={18} />Dinheiro</Link>
       <section className="card">
         <p className="lbl"><span className="dot" style={{ background: c.cor }} /> {c.nome}</p>
         <div className="hero-n"><Money c={tot} big /></div>

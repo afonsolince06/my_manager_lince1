@@ -11,8 +11,35 @@ import Balance, { Acertos } from '../components/Balance.jsx'
 import { acertosPendentes, alertaFimMes } from '../lib/balance.js'
 import Budgets from '../components/Budgets.jsx'
 import { MES } from '../lib/format.js'
+import { budgetsSemDuplicar } from '../lib/hub.js'
 
-export default function Home () {
+const daysInM = m => { const [y, mm] = m.split('-').map(Number); return new Date(y, mm, 0).getDate() }
+// gasto acumulado do mês contra o ritmo do orçamento (ou contra o mês anterior)
+function SpendChart ({ R, prev, month, budgets, lastDay, prevName }) {
+  const n = daysInM(month); const W = 320, H = 120
+  const acc = (rows, upto) => { const by = Array(n + 1).fill(0); for (const r of rows) if (r.fluxo2 === 'gasto' && r.estado !== 'no extrato') { const d = +r.data.slice(8, 10); if (d <= n) by[d] -= efeito(r) } const out = []; let s = 0; for (let d = 1; d <= upto; d++) { s += by[d]; out.push([d, s]) } return out }
+  const cur = acc(R, +lastDay.slice(8, 10))
+  const bs = budgetsSemDuplicar(budgets, month); const lim = bs.reduce((s, b) => s + b.limite_c, 0)
+  const ref = lim ? [[1, lim / n], [n, lim]] : acc(prev, n)
+  const max = Math.max(1, ...cur.map(p => p[1]), ...ref.map(p => p[1]))
+  const xy = ([d, v]) => [((d - 1) / (n - 1)) * W, H - 4 - v / max * (H - 12)]
+  const path = ps => ps.map((p, i) => (i ? 'L' : 'M') + xy(p).map(v => v.toFixed(1)).join(' ')).join(' ')
+  if (cur.length < 2) return null
+  const fim = cur[cur.length - 1]; const refHoje = lim ? lim / n * fim[0] : (ref[fim[0] - 1]?.[1] || 0)
+  return (
+    <section className="card">
+      <div className="ch"><h2>Ritmo do mês</h2><span className="hint">{lim ? 'vs orçamento' : 'vs ' + prevName}</span></div>
+      <svg className="lchart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+        <path d={path(ref)} fill="none" stroke="var(--ink-3)" strokeWidth="1.6" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+        <path d={path(cur)} fill="none" stroke={fim[1] > refHoje ? 'var(--neg)' : 'var(--accent)'} strokeWidth="2.4" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        <circle cx={xy(fim)[0]} cy={xy(fim)[1]} r="4" fill={fim[1] > refHoje ? 'var(--neg)' : 'var(--accent)'} />
+      </svg>
+      <div className="lc-leg"><span><i style={{ background: fim[1] > refHoje ? 'var(--neg)' : 'var(--accent)' }} />Gasto acumulado {eur(fim[1])}</span><span><i className="dash" />{lim ? `Ritmo do orçamento (${eur(Math.round(refHoje))} até hoje)` : `${prevName} até ao mesmo dia (${eur(refHoje)})`}</span></div>
+    </section>
+  )
+}
+
+export default function MoneyPage () {
   const D = useData(); const nav = useNavigate()
   const R = D.doMes.filter(r => r.estado !== 'no extrato')
   const S = summary(R)
@@ -39,6 +66,7 @@ export default function Home () {
   return (
     <>
       <TopBar />
+      <div className="chips links"><Link className="chip" to="/movimentos">📋 Movimentos</Link><Link className="chip" to="/amigos">👥 Amigos</Link><Link className="chip" to="/mais">⬆️ Importar extrato</Link></div>
       <section className="card hero">
         <p className="lbl">Gastaste</p>
         <div className="hero-n"><Money c={S.gasto} big /></div>
@@ -49,6 +77,8 @@ export default function Home () {
           <Link to="/amigos"><span>Amigos</span><b className={'num ' + (amigosNet > 0 ? 'pos' : '')}>{eurS(amigosNet)}</b></Link>
         </div>
       </section>
+
+      <SpendChart R={R} prev={D.mesAnterior} month={D.month} budgets={D.orcamentos} lastDay={lastDay} prevName={prevName} />
 
       {alertaFimMes(acertosPendentes(D.reais), today()) && (
         <section className="card alerta-fim">
