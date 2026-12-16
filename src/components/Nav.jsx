@@ -6,6 +6,7 @@ import { useData } from '../lib/store.jsx'
 import { norm, fmtD } from '../lib/format.js'
 import { areaInfo } from '../lib/hub.js'
 import { Icon, Avatar } from './ui.jsx'
+import Me from './Me.jsx'
 import { TxList } from './Tx.jsx'
 import { NewTaskSheet } from './Tasks.jsx'
 import { supa } from '../lib/supabase.js'
@@ -149,7 +150,7 @@ export default function Nav () {
             <NavLink key={to} to={to} end={to === '/'} aria-label={l}
               onPointerDown={() => down(i)} onPointerUp={up} onPointerLeave={up} onContextMenu={e => e.preventDefault()}
               onClick={e => { if (held.current) { e.preventDefault(); held.current = false } else if (mini) setMini(false) }}>
-              <span className={'tab-ic' + (cur === i ? ' pop' : '')} key={cur === i ? 'on' : 'off'}><Icon n={ic} s={22} /></span><span className="tab-l">{l}</span>
+              <span className={'tab-ic' + (cur === i ? ' pop' : '')} key={cur === i ? 'on' : 'off'}>{ic === 'chat' ? <Me size={26} /> : <Icon n={ic} s={22} />}</span><span className="tab-l">{l}</span>
             </NavLink>
           ))}
         </nav>
