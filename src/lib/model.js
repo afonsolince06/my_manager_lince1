@@ -5,11 +5,6 @@ import { POUPANCA } from './parser.js'
 // efeito real de um movimento (o finlab guarda em impacto_c a parte já devolvida/partilhada)
 export const efeito = r => (r.impacto_c ?? r.valor_c)
 
-export const DINHEIRO = 'Dinheiro'
-/** entre contas que fica fora da lista de Movimentos. O que entra ou sai do dinheiro vivo (ex.: levantamentos) aparece em "Tudo" e no filtro Dinheiro */
-export const escondido = (r, { filtro = '', categoria = '', conta = '' } = {}) =>
-  r.fluxo2 === 'interno' && filtro !== 'interno' && categoria !== r.categoria && !(r.conta === DINHEIRO && (!filtro || conta === DINHEIRO))
-
 // Marca registos que já aparecem no extrato (mesmo valor, de 1 dia antes a 3 depois): não contam duas vezes.
 export function reconcile (rows) {
   const ext = rows.filter(r => r.origem === 'extrato')
@@ -34,6 +29,11 @@ export function reconcile (rows) {
   }
   return { rows, fimExtrato: end }
 }
+export const DINHEIRO = 'Dinheiro'
+/** entre contas que fica fora da lista de Movimentos. O que entra ou sai do dinheiro vivo (ex.: levantamentos) aparece em "Tudo" e no filtro Dinheiro */
+export const escondido = (r, { filtro = '', categoria = '', conta = '' } = {}) =>
+  r.fluxo2 === 'interno' && filtro !== 'interno' && categoria !== r.categoria && !(r.conta === DINHEIRO && (!filtro || conta === DINHEIRO))
+
 // movimentos que contam nos totais (os registos já cobertos pelo extrato ficam de fora)
 export const counted = rows => rows.filter(r => r.estado !== 'no extrato')
 
