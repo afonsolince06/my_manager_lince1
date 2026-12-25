@@ -67,3 +67,11 @@ test('poupança do Revolut: soma o que lá pões e não conta a dobrar com o ext
   const R = reconcile([...rows.map(r => ({ ...r })), ...ext]).rows
   assert.deepEqual(R.slice(0, 2).map(r => r.estado), ['no extrato', 'confirmado'])
 })
+test('extrato: junta até 5 dias depois (Natal) e escolhe a data mais próxima', () => {
+  const m = (id, origem, data, conta = 'Santander') => ({ id, origem, data, conta, valor_c: 2000, categoria: 'Receitas', confirmado: true })
+  const est = R => Object.fromEntries(reconcile(R).rows.filter(r => r.origem !== 'extrato').map(r => [r.id, r.par?.id ?? r.estado]))
+  assert.deepEqual(est([m(1, 'registo', '2026-12-23'), m(10, 'extrato', '2026-12-28')]), { 1: 10 })
+  assert.deepEqual(est([m(1, 'registo', '2026-12-22'), m(10, 'extrato', '2026-12-28')]), { 1: 'sem par' })
+  assert.deepEqual(est([m(1, 'registo', '2026-12-24'), m(11, 'extrato', '2026-12-28'), m(10, 'extrato', '2026-12-24')]), { 1: 10 })
+  assert.deepEqual(est([m(1, 'registo', '2026-12-24', 'Poupança Santander'), m(10, 'extrato', '2026-12-24')]), { 1: 'confirmado' })
+})
