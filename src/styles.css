@@ -203,6 +203,7 @@ button.xcard.done .ic:last-child{color:var(--ink-3)}
 .xc-meta{color:var(--ink-3);font-size:.82rem}
 .xc-flow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;margin:10px 0 8px}
 .xc-flow>span:not(.xc-arr){display:grid;gap:2px;background:var(--card-2);border-radius:14px;padding:10px 12px}
+.flow-n{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 10px}
 .xc-flow small{color:var(--ink-3);font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;font-weight:600}
 .xc-flow b{font-weight:600}
 .xc-flow em{font-style:normal;font-size:.86rem;color:var(--ink-2)}

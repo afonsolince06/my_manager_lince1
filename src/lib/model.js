@@ -1,6 +1,6 @@
 import { cat, fluxoOf, isPorConta } from './categories.js'
 import { monthOf } from './format.js'
-import { isPoupanca } from './parser.js'
+import { isPoupanca, arrow } from './parser.js'
 
 // efeito real de um movimento (o finlab guarda em impacto_c a parte já devolvida/partilhada)
 export const efeito = r => (r.impacto_c ?? r.valor_c)
@@ -36,9 +36,32 @@ export function reconcile (rows) {
   return { rows, fimExtrato: end }
 }
 export const DINHEIRO = 'Dinheiro'
-/** entre contas que fica fora da lista de Movimentos. O que entra ou sai do dinheiro vivo (ex.: levantamentos) aparece em "Tudo" e no filtro Dinheiro */
+/** entre contas que fica fora da lista de Movimentos. Em Todas só aparece o que entra ou sai do dinheiro vivo (ex.: levantamentos);
+ *  com uma conta escolhida aparece tudo o que entrou ou saiu dela, menos o vaivém do pocket que vem no extrato */
 export const escondido = (r, { filtro = '', categoria = '', conta = '' } = {}) =>
-  r.fluxo2 === 'interno' && filtro !== 'interno' && categoria !== r.categoria && !(r.conta === DINHEIRO && (!filtro || conta === DINHEIRO))
+  r.fluxo2 === 'interno' && filtro !== 'interno' && categoria !== r.categoria && !(conta ? r.subcategoria !== 'Pocket' : r.conta === DINHEIRO && !filtro)
+
+/** a outra metade de um movimento entre contas registado no site (saída numa conta, entrada na outra) */
+export function parDe (r, all) {
+  if (r.origem === 'extrato' || fluxoOf(r.categoria) !== 'interno') return null
+  const longe = x => Math.abs(new Date(x.criado || 0) - new Date(r.criado || 0)) // as duas metades são gravadas ao mesmo tempo
+  let p = null
+  for (const x of all) {
+    if (x.id === r.id || x.origem === 'extrato' || x.categoria !== r.categoria || x.data !== r.data || x.valor_c !== -r.valor_c || x.conta === r.conta || (x.texto_original || '') !== (r.texto_original || '')) continue
+    if (!p || longe(x) < longe(p)) p = x
+  }
+  return p
+}
+/** vendo todas as contas, as duas metades são um só movimento sem sinal (nem ganho nem gasto): neutro = "Santander → Dinheiro" */
+export function juntarPares (rows, all) {
+  const ids = new Set(rows.map(r => r.id))
+  return rows.flatMap(r => {
+    const p = parDe(r, all)
+    if (!p) return [r]
+    if (r.valor_c > 0 && ids.has(p.id)) return []
+    return [{ ...r, neutro: r.valor_c < 0 ? arrow(r.conta, p.conta) : arrow(p.conta, r.conta) }]
+  })
+}
 
 // movimentos que contam nos totais (os registos já cobertos pelo extrato ficam de fora)
 export const counted = rows => rows.filter(r => r.estado !== 'no extrato')

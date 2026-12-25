@@ -8,7 +8,7 @@ const ESTADO = { 'no extrato': 'no extrato', 'sem par': 'não está no extrato',
 export function TxRow ({ r, onOpen, showDate }) {
   const title = r.pessoa && /^(MB Way|Transfer)/i.test(r.descricao) ? (r.valor_c > 0 ? 'De ' : 'Para ') + r.pessoa : r.descricao
   // entre contas: diz de que lado está este movimento (o outro lado aparece na outra conta)
-  const conta = r.fluxo2 === 'interno' ? (r.valor_c < 0 ? 'saiu de ' : 'entrou em ') + r.conta : r.conta
+  const conta = r.neutro ? (title === r.neutro ? '' : r.neutro) : r.fluxo2 === 'interno' ? (r.valor_c < 0 ? 'saiu de ' : 'entrou em ') + r.conta : r.conta
   const meta = [showDate && fmtD(r.data), catName(r.categoria) + (r.subcategoria ? ' · ' + r.subcategoria : ''), r.pessoa && !title.includes(r.pessoa) ? r.pessoa : '', conta].filter(Boolean).join(' · ')
   const flag = r.origem !== 'extrato' && ESTADO[r.estado]
   return (
@@ -16,7 +16,7 @@ export function TxRow ({ r, onOpen, showDate }) {
       <button type="button" className={'tx' + (r.estado === 'no extrato' ? ' dim' : '')} onClick={() => onOpen(r)}>
         {r.pessoa ? <Avatar name={r.pessoa} size={38} /> : <span className="tile"><CatDot id={r.categoria} /></span>}
         <span className="tx-t"><span className="ds">{title}</span><span className="mt">{flag && <span className={'flag ' + r.estado.replace(' ', '-')}>{flag}</span>}{r.origem !== 'extrato' && !flag && <span className="flag reg">registo</span>}{meta}</span></span>
-        <span className={'am' + (r.valor_c > 0 ? ' pos' : '')}><Money c={r.valor_c} signed /></span>
+        <span className={'am' + (r.valor_c > 0 && !r.neutro ? ' pos' : '')}>{r.neutro ? <Money c={Math.abs(r.valor_c)} /> : <Money c={r.valor_c} signed />}</span>
       </button>
     </li>
   )
