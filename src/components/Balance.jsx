@@ -67,8 +67,8 @@ export default function Balance () {
         </>
       )}
       <ul className="kv">
-        {vis.map(c => { const s = per[c]; const v = s?.[s.length - 1]?.v; const chk = lastCheck(D.all, D.saldos, D.reais, c); return (
-          <li key={c}><span className="bal-acc"><span>{c}</span>{chk && <small>escreveste o saldo {desde(chk.last.quando)}{chk.diff ? ` · ${eurS(chk.diff)} por registar` : ''}</small>}</span><b className="num">{v == null ? '—' : eur(sel != null && s ? s[i].v : v)}</b></li>
+        {vis.map(c => { const s = per[c]; const p = s?.[sel != null ? i : s.length - 1]; const chk = lastCheck(D.all, D.saldos, D.reais, c); return (
+          <li key={c}><span className="bal-acc"><span>{c}</span>{chk && <small>escreveste o saldo {desde(chk.last.quando)}{chk.diff ? ` · ${eurS(chk.diff)} por registar` : ''}</small>}{!s && <small>toca em “Atualizar saldo” e escreve quanto lá tens</small>}</span><b className="num">{!p ? '—' : p.incluida ? 'incluída no Revolut' : eur(p.v)}</b></li>
         ) })}
       </ul>
       <Acertos />

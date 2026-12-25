@@ -1,15 +1,18 @@
 // Saldo por conta, dia a dia. Âncoras: saldos dos extratos (abertura/fecho) e os saldos que escreves no site.
 // Entre âncoras soma os movimentos: até ao fim do extrato usa só o extrato; depois usa os teus registos.
 import { isoDay } from './format.js'
+import { POUPANCA } from './parser.js'
 
 const addDays = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return isoDay(x) }
 const belongs = (r, conta) => r.conta === conta || (conta === 'Santander' && r.conta === 'MB Way')
 export const BAL_SKIP = new Set(['MB Way', 'Outra'])
 
+const ordem = c => ['Santander', 'Revolut', POUPANCA].indexOf(c) + 1 || 9
 export function balanceContas (all, saldos, reais) {
   const s = new Set([...saldos.map(x => x.conta), ...reais.map(x => x.conta)])
   for (const r of all) if (r.origem === 'extrato') s.add(r.conta)
-  return [...s].filter(c => c && !BAL_SKIP.has(c)).sort((a, b) => (a === 'Santander' ? -1 : b === 'Santander' ? 1 : a.localeCompare(b)))
+  if (s.has('Revolut')) s.add(POUPANCA)
+  return [...s].filter(c => c && !BAL_SKIP.has(c)).sort((a, b) => ordem(a) - ordem(b) || a.localeCompare(b))
 }
 
 /** série de uma conta entre from e to (inclusive): [{d, v, fonte}] — v = saldo ao fim do dia */
@@ -38,8 +41,11 @@ export function accountSeries (all, saldos, reais, conta, from, to) {
   const byDay = {}; for (const a of anc) byDay[a.d] = a
   const A = Object.values(byDay).sort((a, b) => a.d.localeCompare(b.d))
   if (!A.length) return null
+  // o extrato do Revolut já soma a poupança: nesses dias ela não conta outra vez
+  const noRevolut = d => conta === POUPANCA && !st.length && saldos.some(s => s.conta === 'Revolut' && d >= s.inicio && d <= s.fim)
   const out = []
   for (let d = from; d <= to; d = addDays(d, 1)) {
+    if (noRevolut(d)) { out.push({ d, v: 0, ancora: null, estimado: false, incluida: true }); continue }
     let prev = null, next = null
     for (const a of A) { if (a.d <= d) prev = a; else { next = a; break } }
     let v

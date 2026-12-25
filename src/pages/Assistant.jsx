@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { useData, toRow, ls } from '../lib/store.jsx'
-import { parse, patch, isCorrection, looksQuestion, parseQuestion, INTERNO, otherAcc, arrow } from '../lib/parser.js'
+import { parse, patch, isCorrection, looksQuestion, parseQuestion, INTERNO, CONTAS, otherAcc, arrow } from '../lib/parser.js'
 import { CATS, SPEND_CATS, cat, catName } from '../lib/categories.js'
 import { efeito, summary } from '../lib/model.js'
 import { cents, eur, eurS, fmtD, norm, today } from '../lib/format.js'
@@ -12,6 +12,7 @@ import { diaHoje } from '../lib/format.js'
 import { porDia } from '../lib/hub.js'
 import { useNavigate } from 'react-router-dom'
 import Me from '../components/Me.jsx'
+import EditSheet from '../components/EditSheet.jsx'
 
 const QUICK = ['✨ Planeia o meu dia', '🎯 Em que me devo focar?', '⏳ Próximos prazos', '📊 Resumo da semana', '🚕 Quanto gastei em TVDE este mês?', '🎲 Saldo das apostas?']
 
@@ -37,6 +38,18 @@ function PlanCard ({ m, onApply }) {
 const SUGS = ['Uber 7,40 noite', 'Café 1,20 Saudade', 'Entrada 120 mesada', 'Recebi 6 da Ana do jantar', 'Quanto gastei em Uber este mês?', 'Saldo das apostas?']
 const store = { get: () => { try { return JSON.parse(sessionStorage.getItem('chat') || '[]') } catch { return [] } }, set: v => { try { sessionStorage.setItem('chat', JSON.stringify(v.slice(-40))) } catch {} } }
 
+// já guardado: mostra o movimento como está agora e, ao tocar, abre a edição desse mesmo movimento
+function AddedCard ({ m, r, onOpen }) {
+  if (!r) return <div className="xcard done muted">Apagado: {m.o.desc}</div>
+  const tr = r.fluxo2 === 'interno' && m.o.to
+  return (
+    <button type="button" className="xcard done" onClick={onOpen} aria-label={`Editar ${r.descricao}`}>
+      <Icon n="check" s={18} /><span>Adicionado: {r.descricao}<small>{fmtD(r.data)} · toca para editar</small></span>
+      <b className={'num ' + (!tr && r.valor_c > 0 ? 'pos' : '')}>{(tr ? '' : r.valor_c > 0 ? '+' : '−') + eur(Math.abs(r.valor_c))}</b><Icon n="edit" s={16} />
+    </button>
+  )
+}
+
 function Card ({ m, onChange, onAdd, onCancel, pessoas }) {
   const o = m.o; const [edit, setEdit] = useState(false)
   const tr = o.cat === INTERNO
@@ -49,7 +62,6 @@ function Card ({ m, onChange, onAdd, onCancel, pessoas }) {
   const swap = () => onChange({ ...o, acc: o.to, to: o.acc, desc: !o.desc || o.desc === arrow(o.acc, o.to) ? arrow(o.to, o.acc) : o.desc })
   const c = cents(o.val)
   const subs = cat(o.cat).subs
-  const ACC_OPTS = ['Revolut', 'Santander', 'MB Way', 'Dinheiro', 'Outra']
   if (m.state === 'added') return <div className="xcard done"><Icon n="check" s={18} /> Adicionado: {o.desc} <b className={'num ' + (tr ? '' : o.io === 'in' ? 'pos' : '')}>{(tr ? '' : o.io === 'in' ? '+' : '−') + eur(c)}</b></div>
   if (m.state === 'cancelled') return <div className="xcard done muted">Cancelado: {o.desc}</div>
   return (
@@ -83,12 +95,12 @@ function Card ({ m, onChange, onAdd, onCancel, pessoas }) {
           <label className="field">Descrição<input value={o.desc} onChange={e => set('desc', e.target.value)} /></label>
           <div className="grid2">
             <label className="field">Categoria<select value={o.cat} onChange={e => set('cat', e.target.value)}>{CATS.map(x => <option key={x.id} value={x.id}>{x.nome}</option>)}</select></label>
-            {!tr && <label className="field">Conta<select value={o.acc || 'Outra'} onChange={e => set('acc', e.target.value)}>{ACC_OPTS.map(a => <option key={a}>{a}</option>)}</select></label>}
+            {!tr && <label className="field">Conta<select value={o.acc || 'Outra'} onChange={e => set('acc', e.target.value)}>{CONTAS.map(a => <option key={a}>{a}</option>)}</select></label>}
           </div>
           {tr && (
             <div className="grid2">
-              <label className="field">Sai de<select value={o.acc || 'Revolut'} onChange={e => set('acc', e.target.value)}>{ACC_OPTS.map(a => <option key={a}>{a}</option>)}</select></label>
-              <label className="field">Entra em<select value={o.to || 'Santander'} onChange={e => set('to', e.target.value)}>{ACC_OPTS.map(a => <option key={a}>{a}</option>)}</select></label>
+              <label className="field">Sai de<select value={o.acc || 'Revolut'} onChange={e => set('acc', e.target.value)}>{CONTAS.map(a => <option key={a}>{a}</option>)}</select></label>
+              <label className="field">Entra em<select value={o.to || 'Santander'} onChange={e => set('to', e.target.value)}>{CONTAS.map(a => <option key={a}>{a}</option>)}</select></label>
             </div>
           )}
           {subs.length > 0 && <div className="chips">{subs.map(s => <button key={s} type="button" className="chip" aria-pressed={o.sub === s} onClick={() => set('sub', o.sub === s ? '' : s)}>{s}</button>)}</div>}
@@ -113,6 +125,8 @@ export default function Assistant () {
   const [text, setText] = useState('')
   const [rec, setRec] = useState(null)
   const end = useRef(null)
+  const [editId, setEditId] = useState(null)
+  const editRow = editId && D.all.find(r => r.id === editId)
   const ctx = { pessoas: D.pessoas, correcoes: D.correcoes }
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [msgs.length])
   useEffect(() => { // vindo de "Completar" (atalho sem valor)
@@ -202,7 +216,7 @@ export default function Assistant () {
   const visible = msgs.filter(m => m.state !== 'replaced')
   return (
     <div className="chat-page">
-      <header className="top"><div className="top-r1"><h1 className="ptitle as-t"><Me size={34} />Assistente</h1>{msgs.length > 0 && <button className="linkbtn" type="button" onClick={() => setMsgs([])}>Nova conversa</button>}</div></header>
+      <header className="top"><div className="top-r1"><Link className="ibtn as-back" to="/" aria-label="Voltar ao Início"><Icon n="left" /></Link><h1 className="ptitle as-t"><Me size={34} />Assistente</h1>{msgs.length > 0 && <button className="linkbtn" type="button" onClick={() => setMsgs([])}>Nova conversa</button>}</div></header>
       <div className="chat">
         {!visible.length && (
           <div className="hello">
@@ -218,9 +232,10 @@ export default function Assistant () {
           if (m.who === 'me') return <div key={k} className="bub me">{m.text}</div>
           if (m.who === 'bot') return <div key={k} className="botrow"><Me size={30} /><div className="bub bot">{m.text}</div></div>
           if (m.who === 'plan') return <div key={k} className="botrow wide"><Me size={30} /><PlanCard m={m} onApply={() => applyPlan(i)} /></div>
+          if (m.state === 'added' && m.id) return <AddedCard key={k} m={m} r={D.all.find(r => r.id === m.id)} onOpen={() => setEditId(m.id)} />
           return <Card key={k} m={m} pessoas={D.pessoas} onChange={o => setMsgs(ms => ms.map((x, j) => (j === i ? { ...x, o } : x)))} onAdd={() => add(i)} onCancel={() => setMsgs(ms => ms.map((x, j) => (j === i ? { ...x, state: 'cancelled' } : x)))} />
         })}
-        <div ref={end} />
+        <div ref={end} className="chat-end" />
       </div>
  <div className="qchips">{QUICK.map(q => <button key={q} type="button" className="chip" onClick={() => send(q)}>{q}</button>)}</div>
       <form className="composer" onSubmit={e => { e.preventDefault(); send() }}>
@@ -228,6 +243,7 @@ export default function Assistant () {
         <button type="button" className={'ibtn' + (rec ? ' rec' : '')} aria-label={rec ? 'Parar' : 'Ditar'} onClick={mic}><Icon n="mic" /></button>
         <button type="submit" className="ibtn primary" aria-label="Enviar" disabled={!text.trim()}><Icon n="send" /></button>
       </form>
+      {editRow && <EditSheet key={editId} r={editRow} onClose={() => setEditId(null)} />}
     </div>
   )
 }
