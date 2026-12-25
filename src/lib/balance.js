@@ -16,18 +16,8 @@ export function balanceContas (all, saldos, reais) {
   return [...s].filter(c => c && !BAL_SKIP.has(c)).sort((a, b) => ordem(a) - ordem(b) || a.localeCompare(b))
 }
 
-/** o saldo das contas é só o que está à ordem: poupanças e dinheiro vivo mostram-se à parte */
+/** o saldo das contas é só o que está à ordem: cada poupança e o dinheiro vivo mostram-se à parte */
 export const contaNoSaldo = c => !isPoupanca(c) && c !== DINHEIRO
-
-/** soma de várias contas num dia (índice da série). `faltam` = contas sem saldo escrito, `incluidas` = já somadas no extrato do Revolut */
-export function somaContas (per, contas, i) {
-  const faltam = [], incluidas = []; let v = null
-  for (const c of contas) {
-    const p = per[c]?.[i]
-    if (!p) faltam.push(c); else if (p.incluida) incluidas.push(c); else v = (v || 0) + p.v
-  }
-  return { v, faltam, incluidas }
-}
 
 /** o extrato do Revolut já soma a poupança: vale até escreveres o saldo do Revolut depois do fim desse extrato */
 export function revolutComPoupanca (saldos, reais, dia) {
@@ -62,8 +52,9 @@ export function accountSeries (all, saldos, reais, conta, from, to) {
   const byDay = {}; for (const a of anc) byDay[a.d] = a
   const A = Object.values(byDay).sort((a, b) => a.d.localeCompare(b.d))
   if (!A.length) return null
-  // o extrato do Revolut já soma a poupança: nesses dias ela não conta outra vez
-  const noRevolut = d => conta === POUPANCAS.Revolut && !st.length && saldos.some(s => s.conta === 'Revolut' && d >= s.inicio && d <= s.fim)
+  // o extrato do Revolut já soma a poupança: até o Revolut ter saldo próprio (ou escreveres o da poupança) ela não conta outra vez
+  const noRevolut = d => conta === POUPANCAS.Revolut && revolutComPoupanca(saldos, reais, d) &&
+    (saldos.some(s => s.conta === 'Revolut' && d <= s.fim) || !A.some(a => a.d <= d))
   const out = []
   for (let d = from; d <= to; d = addDays(d, 1)) {
     if (noRevolut(d)) { out.push({ d, v: 0, ancora: null, estimado: false, incluida: true }); continue }

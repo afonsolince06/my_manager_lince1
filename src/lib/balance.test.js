@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { reconcile } from './model.js'
-import { accountSeries, balanceContas, lastCheck, parseSaldo, acertosPendentes, alertaFimMes, contaNoSaldo, somaContas, revolutComPoupanca } from './balance.js'
+import { accountSeries, balanceContas, lastCheck, parseSaldo, acertosPendentes, alertaFimMes, contaNoSaldo, revolutComPoupanca } from './balance.js'
 const sal = [{ conta: 'Revolut', inicio: '2026-11-01', fim: '2026-11-27', abertura_c: 1000, fecho_c: 1500 }]
 const all = [
   { conta: 'Revolut', data: '2026-11-10', valor_c: 700, origem: 'extrato' },
@@ -75,14 +75,14 @@ test('extrato: junta até 5 dias depois (Natal) e escolhe a data mais próxima',
   assert.deepEqual(est([m(1, 'registo', '2026-12-24'), m(11, 'extrato', '2026-12-28'), m(10, 'extrato', '2026-12-24')]), { 1: 10 })
   assert.deepEqual(est([m(1, 'registo', '2026-12-24', 'Poupança Santander'), m(10, 'extrato', '2026-12-24')]), { 1: 'confirmado' })
 })
-test('poupanças e dinheiro ficam fora do saldo das contas e somam-se à parte', () => {
-  const PR = 'Poupança Revolut', PS = 'Poupança Santander'
-  assert.deepEqual(['Santander', PS, 'Revolut', PR, 'Dinheiro'].filter(contaNoSaldo), ['Santander', 'Revolut'])
-  const per = { [PR]: [{ v: 0, incluida: true }, { v: 9000 }], [PS]: [{ v: 0 }, { v: 5000 }] }
-  assert.deepEqual(somaContas(per, [PS, PR], 1), { v: 14000, faltam: [], incluidas: [] })
-  assert.deepEqual(somaContas(per, [PS, PR], 0), { v: 0, faltam: [], incluidas: [PR] })
-  assert.deepEqual(somaContas({ ...per, [PS]: null }, [PS, PR], 1), { v: 9000, faltam: [PS], incluidas: [] })
-  assert.deepEqual(somaContas({}, ['Dinheiro'], 0), { v: null, faltam: ['Dinheiro'], incluidas: [] })
+test('poupanças e dinheiro vivo ficam fora do saldo das contas', () => {
+  assert.deepEqual(['Santander', 'Poupança Santander', 'Revolut', 'Poupança Revolut', 'Dinheiro'].filter(contaNoSaldo), ['Santander', 'Revolut'])
+})
+test('entre o extrato e o saldo escrito do Revolut a poupança não conta a dobrar', () => {
+  const saldos = [{ conta: 'Revolut', inicio: '2026-11-01', fim: '2026-11-27', abertura_c: 30000, fecho_c: 30000 }]
+  const reais = [{ id: 1, conta: 'Revolut', quando: '2026-12-05T10:00:00Z', valor_c: 5000 }, { id: 2, conta: 'Poupança Revolut', quando: '2026-12-10T10:00:00Z', valor_c: 25000 }]
+  const v = c => accountSeries([], saldos, reais, c, '2026-12-04', '2026-12-05').map(p => p.v)
+  assert.deepEqual(v('Revolut'), [30000, 5000]); assert.deepEqual(v('Poupança Revolut'), [0, 25000])
 })
 test('o Revolut inclui a poupança até escreveres o saldo depois do extrato', () => {
   const saldos = [{ conta: 'Revolut', inicio: '2026-11-01', fim: '2026-11-27' }]

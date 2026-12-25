@@ -237,11 +237,6 @@ button.xcard.done .ic:last-child{color:var(--ink-3)}
 .bal-ax{display:flex;justify-content:space-between;font-size:.74rem;color:var(--ink-3)}
 .kv .bal-acc{flex-direction:column;align-items:flex-start;gap:1px}
 .aparte{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
-.aparte-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:10px}
-.aparte-c{display:flex;flex-direction:column;align-items:flex-start;gap:3px;border:0;border-radius:18px;padding:14px;background:var(--card-2);color:var(--ink);text-align:left;font:inherit}
-.aparte-c span{color:var(--ink-2);font-size:.84rem}
-.aparte-c b{font-size:1.2rem;font-weight:600}
-.aparte-c small{color:var(--ink-3);font-size:.76rem}
 .game{display:flex;align-items:center;gap:12px;width:100%;border:0;background:var(--card-2);border-radius:16px;padding:12px;color:var(--ink);text-align:left;margin-bottom:6px}
 .g-lvl{flex:none;width:44px;height:44px;border-radius:14px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;font-size:1.15rem}
 .g-t{flex:1;min-width:0;display:grid;gap:3px}
