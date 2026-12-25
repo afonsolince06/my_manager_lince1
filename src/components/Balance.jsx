@@ -13,12 +13,13 @@ export default function Balance () {
   const [edit, setEdit] = useState(false)
   const [sel, setSel] = useState(null)
   const box = useRef(null)
-  const contas = balanceContas(D.all, D.saldos, D.reais)
+  const comSaldo = balanceContas(D.all, D.saldos, D.reais)
+  const contas = D.conta && !comSaldo.includes(D.conta) ? [...comSaldo, D.conta] : comSaldo // ex.: Dinheiro, antes de escreveres quanto tens
   const vis = D.conta ? contas.filter(c => c === D.conta) : contas
   const from = D.month + '-01'
   const end = lastDayOf(D.month); const t = today()
   const to = end < t ? end : t
-  const per = useMemo(() => Object.fromEntries(contas.map(c => [c, from <= to ? accountSeries(D.all, D.saldos, D.reais, c, from, to) : null])), [D.all, D.saldos, D.reais, D.month])
+  const per = useMemo(() => Object.fromEntries(contas.map(c => [c, from <= to ? accountSeries(D.all, D.saldos, D.reais, c, from, to) : null])), [D.all, D.saldos, D.reais, D.month, contas.join()])
   const S = useMemo(() => totalSeries(vis.map(c => per[c])), [per, vis.join()])
   if (from > to) return null
 

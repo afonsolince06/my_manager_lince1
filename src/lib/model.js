@@ -5,6 +5,11 @@ import { POUPANCA } from './parser.js'
 // efeito real de um movimento (o finlab guarda em impacto_c a parte já devolvida/partilhada)
 export const efeito = r => (r.impacto_c ?? r.valor_c)
 
+export const DINHEIRO = 'Dinheiro'
+/** entre contas que fica fora da lista de Movimentos. O que entra ou sai do dinheiro vivo (ex.: levantamentos) aparece em "Tudo" e no filtro Dinheiro */
+export const escondido = (r, { filtro = '', categoria = '', conta = '' } = {}) =>
+  r.fluxo2 === 'interno' && filtro !== 'interno' && categoria !== r.categoria && !(r.conta === DINHEIRO && (!filtro || conta === DINHEIRO))
+
 // Marca registos que já aparecem no extrato (mesmo valor, de 1 dia antes a 3 depois): não contam duas vezes.
 export function reconcile (rows) {
   const ext = rows.filter(r => r.origem === 'extrato')
@@ -17,6 +22,8 @@ export function reconcile (rows) {
   for (const r of rows) {
     r.fluxo2 = fluxoOf(r.categoria)
     if (r.origem === 'extrato') { r.estado = 'extrato'; continue }
+    // o dinheiro vivo nunca aparece num extrato: não se compara, para um gasto em notas não desaparecer por ter o valor de outro
+    if (r.conta === DINHEIRO && !r.liga_a) { r.par = null; r.estado = r.confirmado ? 'confirmado' : 'por confirmar'; continue }
     let m = r.liga_a ? ext.find(e => e.id === r.liga_a) : null
     if (!m && r.data <= fim(r)) {
       m = ext.find(e => !used.has(e.id) && lado(e.conta) === lado(r.conta) && e.valor_c === r.valor_c && dayDiff(e.data, r.data) >= -1 && dayDiff(e.data, r.data) <= 3)
