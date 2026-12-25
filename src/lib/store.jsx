@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { supa } from './supabase.js'
-import { reconcile, months as monthsOf } from './model.js'
+import { reconcile, months as monthsOf, DINHEIRO } from './model.js'
 import { monthOf, today, cents, byDateDesc } from './format.js'
 import { parse } from './parser.js'
 import { fluxoOf } from './categories.js'
@@ -95,6 +95,7 @@ export function DataProvider ({ children }) {
     const m = mList.includes(month) ? month : mList[0]
     const pessoas = [...new Set(rec.rows.map(r => r.pessoa).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt'))
     const contas = [...new Set(rec.rows.filter(r => r.origem === 'extrato').map(r => r.conta))].filter(Boolean).sort((a, b) => (a === 'Santander' ? -1 : b === 'Santander' ? 1 : a.localeCompare(b)))
+    if (rec.rows.some(r => r.conta === DINHEIRO) && !contas.includes(DINHEIRO)) contas.push(DINHEIRO) // não tem extrato, vem dos registos
     const inConta = r => !conta || r.conta === conta || (conta === 'Santander' && r.conta === 'MB Way') // o MB Way sai do Santander
     const doMes = rec.rows.filter(r => monthOf(r.data) === m && inConta(r))
     const pm = (() => { const [y, mm] = m.split('-').map(Number); const d = new Date(y, mm - 2, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` })()

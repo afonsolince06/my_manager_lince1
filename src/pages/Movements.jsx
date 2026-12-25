@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useData } from '../lib/store.jsx'
 import { CATS } from '../lib/categories.js'
 import { eurS, norm } from '../lib/format.js'
+import { escondido } from '../lib/model.js'
 import { Icon } from '../components/ui.jsx'
 import { TxList } from '../components/Tx.jsx'
 import TopBar from '../components/TopBar.jsx'
@@ -15,17 +16,18 @@ export default function Movements () {
   const [q, setQ] = useState('')
   const [c, setC] = useState('')
   const R = useMemo(() => {
-    let R = D.doMes.filter(r => (f === 'interno' || c === 'Poupança & Transferências Internas') ? true : r.fluxo2 !== 'interno')
+    let R = D.doMes.filter(r => !escondido(r, { filtro: f, categoria: c, conta: D.conta }))
     if (f === 'in') R = R.filter(r => r.valor_c > 0); else if (f === 'out') R = R.filter(r => r.valor_c < 0)
     else if (f === 'rever') R = R.filter(r => r.categoria === 'Outros / Por Rever' || r.categoria === 'Transferências & Grupo')
     else if (f) R = R.filter(r => r.fluxo2 === f)
     if (c) R = R.filter(r => r.categoria === c)
     if (q) { const n = norm(q); R = R.filter(r => norm([r.descricao, r.pessoa, r.categoria, r.subcategoria, r.conta, r.nota].join(' ')).includes(n)) }
     return R
-  }, [D.doMes, f, c, q])
-  // os movimentos entre contas ficam fora de "Tudo"; diz quantos há e deixa abri-los
-  const escondidos = (f === 'interno' || c) ? 0 : D.doMes.filter(r => r.fluxo2 === 'interno').length
-  const tot = R.filter(r => r.estado !== 'no extrato').reduce((s, r) => s + r.valor_c, 0)
+  }, [D.doMes, D.conta, f, c, q])
+  // os outros movimentos entre contas ficam fora de "Tudo"; diz quantos há e deixa abri-los
+  const escondidos = (f === 'interno' || c) ? 0 : D.doMes.filter(r => escondido(r, { filtro: f, conta: D.conta })).length
+  // em Todas, levantar dinheiro não é ganhar nem gastar: aparece na lista mas não entra no total
+  const tot = R.filter(r => r.estado !== 'no extrato' && (r.fluxo2 !== 'interno' || f || c || D.conta)).reduce((s, r) => s + r.valor_c, 0)
   return (
     <>
       <TopBar />
