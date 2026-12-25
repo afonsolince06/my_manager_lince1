@@ -8,6 +8,7 @@ import { areaInfo } from '../lib/hub.js'
 import { Icon, Avatar } from './ui.jsx'
 import Me from './Me.jsx'
 import { TxList } from './Tx.jsx'
+import { juntarPares } from '../lib/model.js'
 import { NewTaskSheet } from './Tasks.jsx'
 import { supa } from '../lib/supabase.js'
 import { diaHoje } from '../lib/format.js'
@@ -50,7 +51,7 @@ function Search ({ onClose }) {
   const T = n.length < 2 ? [] : D.tarefas.filter(t => has([t.titulo, t.projeto, t.area, t.nota].join(' '))).slice(0, 8)
   const P = n.length < 2 ? [] : D.projetos.filter(p => has([p.nome, p.area, p.nota].join(' '))).slice(0, 6)
   const N = n.length < 2 ? [] : D.notas.filter(x => has(x.titulo + ' ' + x.corpo)).slice(0, 6)
-  const M = n.length < 2 ? [] : D.all.filter(r => has([r.descricao, r.pessoa, r.categoria, r.subcategoria, r.nota].join(' '))).slice(0, 30)
+  const M = n.length < 2 ? [] : juntarPares(D.all.filter(r => has([r.descricao, r.pessoa, r.categoria, r.subcategoria, r.nota].join(' '))), D.all).slice(0, 30)
   const P2 = n.length < 2 ? [] : D.pessoas.filter(p => has(p)).slice(0, 4)
   const go = to => { onClose(); nav(to) }
   const none = n.length >= 2 && !T.length && !P.length && !N.length && !M.length && !P2.length
