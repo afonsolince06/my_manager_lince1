@@ -1,18 +1,19 @@
 import { cat, fluxoOf, isPorConta } from './categories.js'
 import { monthOf } from './format.js'
-import { POUPANCA } from './parser.js'
+import { isPoupanca } from './parser.js'
 
 // efeito real de um movimento (o finlab guarda em impacto_c a parte já devolvida/partilhada)
 export const efeito = r => (r.impacto_c ?? r.valor_c)
 
-// Marca registos que já aparecem no extrato (mesmo valor, de 1 dia antes a 3 depois): não contam duas vezes.
+export const MARGEM = 5 // dias que o banco pode demorar a lançar
+// Marca registos que já aparecem no extrato (mesmo valor, de 1 dia antes a 5 depois, porque ao fim de semana e feriados o banco só lança no dia útil seguinte): não contam duas vezes.
 export function reconcile (rows) {
   const ext = rows.filter(r => r.origem === 'extrato')
   const end = ext.reduce((m, r) => (r.data > m ? r.data : m), '')
   const used = new Set(rows.filter(r => r.liga_a).map(r => r.liga_a))
-  // a poupança só se compara com um extrato dela: o do Revolut não diz de que lado está cada movimento
-  const lado = c => c === POUPANCA
-  const fim = r => (lado(r.conta) ? ext.reduce((m, e) => (lado(e.conta) && e.data > m ? e.data : m), '') : end)
+  // uma poupança só se compara com um extrato dela: o do Revolut não diz de que lado está cada movimento
+  const lado = c => (isPoupanca(c) ? c : '')
+  const fim = r => (lado(r.conta) ? ext.reduce((m, e) => (e.conta === r.conta && e.data > m ? e.data : m), '') : end)
   const dayDiff = (a, b) => (new Date(a + 'T00:00') - new Date(b + 'T00:00')) / 864e5
   for (const r of rows) {
     r.fluxo2 = fluxoOf(r.categoria)
@@ -21,7 +22,12 @@ export function reconcile (rows) {
     if (r.conta === DINHEIRO && !r.liga_a) { r.par = null; r.estado = r.confirmado ? 'confirmado' : 'por confirmar'; continue }
     let m = r.liga_a ? ext.find(e => e.id === r.liga_a) : null
     if (!m && r.data <= fim(r)) {
-      m = ext.find(e => !used.has(e.id) && lado(e.conta) === lado(r.conta) && e.valor_c === r.valor_c && dayDiff(e.data, r.data) >= -1 && dayDiff(e.data, r.data) <= 3)
+      // com vários do mesmo valor, fica o de data mais próxima
+      for (const e of ext) {
+        const d = dayDiff(e.data, r.data)
+        if (used.has(e.id) || lado(e.conta) !== lado(r.conta) || e.valor_c !== r.valor_c || d < -1 || d > MARGEM) continue
+        if (!m || Math.abs(d) < Math.abs(dayDiff(m.data, r.data))) m = e
+      }
       if (m) used.add(m.id)
     }
     r.par = m || null
