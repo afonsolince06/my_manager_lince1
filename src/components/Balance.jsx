@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
 import { useData } from '../lib/store.jsx'
-import { accountSeries, balanceContas, lastCheck, parseSaldo, totalSeries, acertosPendentes } from '../lib/balance.js'
+import { accountSeries, balanceContas, lastCheck, parseSaldo, totalSeries, acertosPendentes, contaNoSaldo, somaContas, revolutComPoupanca } from '../lib/balance.js'
+import { DINHEIRO } from '../lib/model.js'
+import { isPoupanca } from '../lib/parser.js'
 import { eur, eurS, fmtD, today } from '../lib/format.js'
 import { Section, Sheet, Money, toast } from './ui.jsx'
 
@@ -10,12 +12,13 @@ const desde = q => { const h = (Date.now() - new Date(q)) / 36e5; return h < 1 ?
 
 export default function Balance () {
   const D = useData()
-  const [edit, setEdit] = useState(false)
+  const [edit, setEdit] = useState(null) // contas a mostrar em "Quanto tens agora?"
   const [sel, setSel] = useState(null)
   const box = useRef(null)
   const comSaldo = balanceContas(D.all, D.saldos, D.reais)
-  const contas = D.conta && !comSaldo.includes(D.conta) ? [...comSaldo, D.conta] : comSaldo // ex.: Dinheiro, antes de escreveres quanto tens
-  const vis = D.conta ? contas.filter(c => c === D.conta) : contas
+  const contas = [...new Set([...comSaldo, ...D.contas, ...(D.conta ? [D.conta] : [])])] // ex.: Dinheiro, antes de escreveres quanto tens
+  const vis = D.conta ? contas.filter(c => c === D.conta) : contas.filter(contaNoSaldo)
+  const poup = contas.filter(isPoupanca)
   const from = D.month + '-01'
   const end = lastDayOf(D.month); const t = today()
   const to = end < t ? end : t
@@ -65,6 +68,7 @@ export default function Balance () {
           </div>
           <div className="bal-ax"><span>{fmtD(S[0].d)}</span><span>arrasta o dedo no gráfico</span><span>{fmtD(S[S.length - 1].d)}</span></div>
           {firstEst >= 0 && <p className="note">A tracejado é uma estimativa feita com os teus registos. Fica certa quando escreveres o saldo ou importares o extrato.</p>}
+          {vis.includes('Revolut') && revolutComPoupanca(D.saldos, D.reais, S[0].d) && <p className="note">No início deste período o Revolut ainda inclui a poupança, porque o extrato junta as duas.</p>}
         </>
       )}
       <ul className="kv">
@@ -72,10 +76,35 @@ export default function Balance () {
           <li key={c}><span className="bal-acc"><span>{c}</span>{chk && <small>escreveste o saldo {desde(chk.last.quando)}{chk.diff ? ` · ${eurS(chk.diff)} por registar` : ''}</small>}{!s && <small>toca em “Atualizar saldo” e escreve quanto lá tens</small>}</span><b className="num">{!p ? '—' : p.incluida ? 'incluída no Revolut' : eur(p.v)}</b></li>
         ) })}
       </ul>
+      {!D.conta && (
+        <div className="aparte">
+          <p className="lbl">À parte, não conta no saldo</p>
+          <div className="aparte-g">
+            {poup.length > 0 && <Aparte titulo="Poupanças totais" contas={poup} per={per} i={sel ?? undefined} onEdit={setEdit} />}
+            <Aparte titulo={DINHEIRO} contas={[DINHEIRO]} per={per} i={sel ?? undefined} onEdit={setEdit} />
+          </div>
+        </div>
+      )}
       <Acertos />
-      <button className="btn primary" type="button" style={{ width: '100%', marginTop: 12 }} onClick={() => setEdit(true)}>Atualizar saldo</button>
-      {edit && <SaldoSheet contas={contas} per={per} onClose={() => setEdit(false)} />}
+      <button className="btn primary" type="button" style={{ width: '100%', marginTop: 12 }} onClick={() => setEdit(contas)}>Atualizar saldo</button>
+      {edit && <SaldoSheet contas={edit} per={per} onClose={() => setEdit(null)} />}
     </Section>
+  )
+}
+
+// total que fica fora do saldo (poupanças, dinheiro vivo). Tocar abre a folha para escrever quanto lá está
+function Aparte ({ titulo, contas, per, i, onEdit }) {
+  const serie = contas.map(c => per[c]).find(Boolean)
+  const { v, faltam, incluidas } = somaContas(per, contas, i ?? (serie ? serie.length - 1 : 0))
+  const curto = c => c.replace('Poupança ', '')
+  return (
+    <button type="button" className="aparte-c" onClick={() => onEdit(contas)}>
+      <span>{titulo}</span>
+      <b className="num">{v == null ? '—' : eur(v)}</b>
+      {contas.length > 1 && v != null && contas.filter(c => !faltam.includes(c) && !incluidas.includes(c)).map(c => <small key={c}>{curto(c)} {eur(per[c][i ?? per[c].length - 1].v)}</small>)}
+      {incluidas.map(c => <small key={c}>{curto(c)}: incluída no saldo do Revolut</small>)}
+      {faltam.length > 0 && <small>{v == null && !incluidas.length ? 'toca e escreve quanto tens' : `falta ${faltam.map(curto).join(' e ')}`}</small>}
+    </button>
   )
 }
 

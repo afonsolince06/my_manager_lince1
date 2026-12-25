@@ -1,7 +1,8 @@
 // Saldo por conta, dia a dia. Âncoras: saldos dos extratos (abertura/fecho) e os saldos que escreves no site.
 // Entre âncoras soma os movimentos: até ao fim do extrato usa só o extrato; depois usa os teus registos.
 import { isoDay } from './format.js'
-import { POUPANCAS } from './parser.js'
+import { POUPANCAS, isPoupanca } from './parser.js'
+import { DINHEIRO } from './model.js'
 
 const addDays = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return isoDay(x) }
 const belongs = (r, conta) => r.conta === conta || (conta === 'Santander' && r.conta === 'MB Way')
@@ -13,6 +14,26 @@ export function balanceContas (all, saldos, reais) {
   for (const r of all) if (r.origem === 'extrato') s.add(r.conta)
   for (const [c, p] of Object.entries(POUPANCAS)) if (s.has(c)) s.add(p)
   return [...s].filter(c => c && !BAL_SKIP.has(c)).sort((a, b) => ordem(a) - ordem(b) || a.localeCompare(b))
+}
+
+/** o saldo das contas é só o que está à ordem: poupanças e dinheiro vivo mostram-se à parte */
+export const contaNoSaldo = c => !isPoupanca(c) && c !== DINHEIRO
+
+/** soma de várias contas num dia (índice da série). `faltam` = contas sem saldo escrito, `incluidas` = já somadas no extrato do Revolut */
+export function somaContas (per, contas, i) {
+  const faltam = [], incluidas = []; let v = null
+  for (const c of contas) {
+    const p = per[c]?.[i]
+    if (!p) faltam.push(c); else if (p.incluida) incluidas.push(c); else v = (v || 0) + p.v
+  }
+  return { v, faltam, incluidas }
+}
+
+/** o extrato do Revolut já soma a poupança: vale até escreveres o saldo do Revolut depois do fim desse extrato */
+export function revolutComPoupanca (saldos, reais, dia) {
+  const fim = saldos.filter(s => s.conta === 'Revolut').reduce((m, s) => (s.fim > m ? s.fim : m), '')
+  if (!fim || saldos.some(s => s.conta === POUPANCAS.Revolut)) return false
+  return dia <= fim || !reais.some(x => { const d = isoDay(new Date(x.quando)); return x.conta === 'Revolut' && d > fim && d <= dia })
 }
 
 /** série de uma conta entre from e to (inclusive): [{d, v, fonte}] — v = saldo ao fim do dia */
