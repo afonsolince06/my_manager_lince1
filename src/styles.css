@@ -236,6 +236,7 @@ button.xcard.done .ic:last-child{color:var(--ink-3)}
 .bal-mark{width:8px;height:8px;margin:-4px 0 0 -4px;background:var(--card);box-shadow:inset 0 0 0 2px var(--accent)}
 .bal-ax{display:flex;justify-content:space-between;font-size:.74rem;color:var(--ink-3)}
 .kv .bal-acc{flex-direction:column;align-items:flex-start;gap:1px}
+.aparte{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 .game{display:flex;align-items:center;gap:12px;width:100%;border:0;background:var(--card-2);border-radius:16px;padding:12px;color:var(--ink);text-align:left;margin-bottom:6px}
 .g-lvl{flex:none;width:44px;height:44px;border-radius:14px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;font-size:1.15rem}
 .g-t{flex:1;min-width:0;display:grid;gap:3px}

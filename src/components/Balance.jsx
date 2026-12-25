@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { useData } from '../lib/store.jsx'
-import { accountSeries, balanceContas, lastCheck, parseSaldo, totalSeries, acertosPendentes } from '../lib/balance.js'
+import { accountSeries, balanceContas, lastCheck, parseSaldo, totalSeries, acertosPendentes, contaNoSaldo, revolutComPoupanca } from '../lib/balance.js'
 import { eur, eurS, fmtD, today } from '../lib/format.js'
 import { Section, Sheet, Money, toast } from './ui.jsx'
 
@@ -14,8 +14,9 @@ export default function Balance () {
   const [sel, setSel] = useState(null)
   const box = useRef(null)
   const comSaldo = balanceContas(D.all, D.saldos, D.reais)
-  const contas = D.conta && !comSaldo.includes(D.conta) ? [...comSaldo, D.conta] : comSaldo // ex.: Dinheiro, antes de escreveres quanto tens
-  const vis = D.conta ? contas.filter(c => c === D.conta) : contas
+  const contas = [...new Set([...comSaldo, ...D.contas, ...(D.conta ? [D.conta] : [])])] // ex.: Dinheiro, antes de escreveres quanto tens
+  const vis = D.conta ? contas.filter(c => c === D.conta) : contas.filter(contaNoSaldo)
+  const aparte = D.conta ? [] : contas.filter(c => !contaNoSaldo(c)) // poupanças e dinheiro vivo
   const from = D.month + '-01'
   const end = lastDayOf(D.month); const t = today()
   const to = end < t ? end : t
@@ -43,6 +44,15 @@ export default function Balance () {
   }
   const title = vis.length === 1 ? 'Saldo ' + vis[0] : 'Saldo das contas'
 
+  const linha = c => {
+    const s = per[c]
+    const p = s?.[sel != null ? i : s.length - 1]
+    const chk = lastCheck(D.all, D.saldos, D.reais, c)
+    return (
+      <li key={c}><span className="bal-acc"><span>{c}</span>{chk && <small>escreveste o saldo {desde(chk.last.quando)}{chk.diff ? ` · ${eurS(chk.diff)} por registar` : ''}</small>}{!s && <small>toca em “Atualizar saldo” e escreve quanto lá tens</small>}</span><b className="num">{!p ? '—' : p.incluida ? 'incluída no Revolut' : eur(p.v)}</b></li>
+    )
+  }
+
   return (
     <Section id="saldo-graf" title={title} right={S.length ? eur(S[S.length - 1].v) : ''}>
       {!S.length && <p className="note">Ainda não sei o saldo destas contas. Escreve quanto tens agora e eu faço as contas para trás e para a frente com os movimentos.</p>}
@@ -65,13 +75,20 @@ export default function Balance () {
           </div>
           <div className="bal-ax"><span>{fmtD(S[0].d)}</span><span>arrasta o dedo no gráfico</span><span>{fmtD(S[S.length - 1].d)}</span></div>
           {firstEst >= 0 && <p className="note">A tracejado é uma estimativa feita com os teus registos. Fica certa quando escreveres o saldo ou importares o extrato.</p>}
+          {vis.includes('Revolut') && revolutComPoupanca(D.saldos, D.reais, S[0].d) && <p className="note">No início deste período o Revolut ainda inclui a poupança, porque o extrato junta as duas.</p>}
         </>
       )}
       <ul className="kv">
-        {vis.map(c => { const s = per[c]; const p = s?.[sel != null ? i : s.length - 1]; const chk = lastCheck(D.all, D.saldos, D.reais, c); return (
-          <li key={c}><span className="bal-acc"><span>{c}</span>{chk && <small>escreveste o saldo {desde(chk.last.quando)}{chk.diff ? ` · ${eurS(chk.diff)} por registar` : ''}</small>}{!s && <small>toca em “Atualizar saldo” e escreve quanto lá tens</small>}</span><b className="num">{!p ? '—' : p.incluida ? 'incluída no Revolut' : eur(p.v)}</b></li>
-        ) })}
+        {vis.map(linha)}
       </ul>
+      {aparte.length > 0 && (
+        <div className="aparte">
+          <p className="lbl">À parte, não contam no saldo</p>
+          <ul className="kv">
+            {aparte.map(linha)}
+          </ul>
+        </div>
+      )}
       <Acertos />
       <button className="btn primary" type="button" style={{ width: '100%', marginTop: 12 }} onClick={() => setEdit(true)}>Atualizar saldo</button>
       {edit && <SaldoSheet contas={contas} per={per} onClose={() => setEdit(false)} />}
