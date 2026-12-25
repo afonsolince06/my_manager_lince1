@@ -58,25 +58,34 @@ const REEMB_RE = /\b(despesas?|paguei|pagar|que (eu )?fiz|por (ele|ela|eles|elas
 export const ACCS = ['Revolut', 'Santander', 'MB Way', 'Dinheiro']
 export const INTERNO = 'Poupança & Transferências Internas'
 // contas onde o dinheiro está de facto (o MB Way sai do Santander)
-export const BANKS = ['Revolut', 'Santander', 'Dinheiro']
-export const otherAcc = a => (a === 'Santander' ? 'Revolut' : 'Santander')
+export const POUPANCA = 'Poupança Revolut'
+export const BANKS = ['Revolut', POUPANCA, 'Santander', 'Dinheiro']
+// contas que se podem escolher nos formulários
+export const CONTAS = ['Revolut', POUPANCA, 'Santander', 'MB Way', 'Dinheiro', 'Outra']
+export const otherAcc = a => (a === 'Santander' || a === POUPANCA ? 'Revolut' : 'Santander')
 export const arrow = (a, b) => `${a} → ${b}`
 const accRe = a => new RegExp('\\b' + a.replace(/\s/g, '\\s?') + '\\b', 'i')
 const CASH_RE = /\b(notas|dinheiro|cash|numer[aá]rio)\b/i
+const POUP_RE = /\b(poupan[cç]as?|pocket|cofre)\b/i
+const bankRe = a => (a === 'Dinheiro' ? CASH_RE : a === POUPANCA ? POUP_RE : accRe(a))
+const nBanksIn = t => BANKS.filter(a => bankRe(a).test(t)).length
 /** de onde para onde: "Revolut Santander", "do Revolut para o Santander", "para o Santander do Revolut", "levantei 20 no multibanco" */
 export function transferAccs (t) {
   const found = []
-  for (const a of BANKS) { const re = a === 'Dinheiro' ? CASH_RE : accRe(a); const m = t.match(re); if (m) found.push({ a, i: m.index, m: m[0] }) }
+  for (const a of BANKS) { const m = t.match(bankRe(a)); if (m) found.push({ a, i: m.index, m: m[0] }) }
   found.sort((x, y) => x.i - y.i)
   const before = f => t.slice(Math.max(0, f.i - 12), f.i)
-  const to = found.find(f => /\b(para|pra|pro|p)\s*(o|a)?\s*$|→\s*$|->\s*$/i.test(before(f)))
-  const from = found.find(f => f !== to && /\b(de|do|da|desde)\s*$/i.test(before(f)))
+  const to = found.find(f => /\b(para|pra|pro|p)\s*(o|a)?\s*(minha\s*)?$|→\s*$|->\s*$/i.test(before(f)))
+  const from = found.find(f => f !== to && /\b(de|do|da|desde)\s*(a\s*)?(minha\s*)?$/i.test(before(f)))
+  // "poupança Revolut 90", sem dizer o sentido: é pôr na poupança
+  if (found.length === 2 && !to && !from && found[0].a === POUPANCA) return { from: found[1].a, to: POUPANCA }
   if (found.length >= 2) {
     const f = from || found.find(x => x !== to) || found[0]
     const d = to || found.find(x => x !== f)
     return { from: f.a, to: d.a }
   }
   if (/\b(levantei|levantar|levantamento)\b/i.test(t) && /\b(multibanco|atm|caixa)\b/i.test(t)) return { from: 'Santander', to: 'Dinheiro' }
+  if (found.length === 1 && found[0].a === POUPANCA) return !to && (from || /\b(tirei|retirei|resgatei|levantei)\b/i.test(t)) ? { from: POUPANCA, to: 'Revolut' } : { from: 'Revolut', to: POUPANCA }
   if (found.length === 1) return to ? { from: otherAcc(to.a), to: to.a } : { from: found[0].a, to: otherAcc(found[0].a) }
   return null
 }
@@ -120,7 +129,7 @@ export function parse (text, ctx = {}, now = new Date()) {
   for (const a of ACCS) if (new RegExp('\\b' + a.replace(/\s/g, '\\s?') + '\\b', 'i').test(t)) o.acc = a
   // entre contas tuas: de onde sai e para onde vai
   const tr = transferAccs(t)
-  const nBanks = BANKS.filter(a => (a === 'Dinheiro' ? CASH_RE : accRe(a)).test(t)).length
+  const nBanks = nBanksIn(t)
   if (tr && !/\bmb ?way\b/i.test(t) && (INTERNO_RE.test(t) || nBanks >= 2 || (/\b(transferi|passei|meti)\b/i.test(t) && /\b(para|pro|pra)\s+(o\s+|a\s+)?(revolut|santander|dinheiro|notas)\b/i.test(t)) || (/\b(levantei|levantamento)\b/i.test(t) && /\b(multibanco|atm)\b/i.test(t)))) {
     o.cat = INTERNO; o.sub = ''; o.acc = tr.from; o.to = tr.to; o.io = 'out'; o.desc = o.parsedDesc = arrow(tr.from, tr.to); return o
   }
@@ -179,11 +188,11 @@ export function patch (t, base, ctx = {}, now = new Date()) {
     const wasArrow = !o.desc || o.desc === arrow(base.acc, base.to)
     const tr = transferAccs(s)
     if (tr) {
-      const hasTo = /\b(para|pra|pro)\b/i.test(s), hasFrom = /\b(de|do|da)\s+(o\s+|a\s+)?(revolut|santander|dinheiro|notas)/i.test(s)
-      const two = BANKS.filter(a => (a === 'Dinheiro' ? CASH_RE : accRe(a)).test(s)).length >= 2
+      const hasTo = /\b(para|pra|pro)\b/i.test(s), hasFrom = /\b(de|do|da)\s+(o\s+|a\s+)?(minha\s+)?(revolut|santander|dinheiro|notas|poupan[cç]a|pocket|cofre)/i.test(s)
+      const two = nBanksIn(s) >= 2
       if (two || hasFrom) o.acc = tr.from
       if (two || hasTo) o.to = tr.to
-      if (!two && !hasTo && !hasFrom) o.acc = tr.from
+      if (!two && !hasTo && !hasFrom) { if (tr.to === POUPANCA) o.to = POUPANCA; else o.acc = tr.from }
       if (o.acc === o.to) o.to = otherAcc(o.acc)
     }
     if (/\b(ao contr[aá]rio|inverte|troca(r)? as contas)\b/i.test(s)) { const x = o.acc; o.acc = o.to || otherAcc(x); o.to = x }

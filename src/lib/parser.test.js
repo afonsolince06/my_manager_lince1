@@ -75,3 +75,14 @@ test('entre contas: de onde para onde', () => {
   const f = patch('afinal foi para o dinheiro', a, P, now); assert.equal(f.acc, 'Revolut'); assert.equal(f.to, 'Dinheiro'); assert.equal(f.desc, 'Revolut → Dinheiro')
   const g = patch('é ao contrário', a, P, now); assert.equal(g.acc, 'Santander'); assert.equal(g.to, 'Revolut')
 })
+test('poupança do Revolut: põe e tira', () => {
+  const de = t => { const o = parse(t, P, now); assert.equal(o.val, '90', t); return [o.acc, o.to] }
+  const poe = ['Revolut', 'Poupança Revolut'], tira = ['Poupança Revolut', 'Revolut']
+  for (const t of ['90 do Revolut para a poupança', 'Revolut poupança 90', 'Poupança Revolut 90', 'meti 90 na poupança', 'poupança 90', 'passei 90 para a minha poupança', 'passei 90 para a poupança do Revolut', 'do Revolut principal para a poupança 90', 'pus 90 do Revolut no pocket']) assert.deepEqual(de(t), poe, t)
+  for (const t of ['tirei 90 da poupança', 'tirei 90 da minha poupança', '90 da poupança para o Revolut', 'poupança para Revolut 90']) assert.deepEqual(de(t), tira, t)
+  assert.deepEqual(de('90 do Santander para a poupança do Revolut'), ['Santander', 'Poupança Revolut'])
+  assert.deepEqual(de('90 da poupança do Revolut para o Santander'), ['Poupança Revolut', 'Santander'])
+  assert.deepEqual(de('entre contas Revolut Santander 90'), ['Revolut', 'Santander'])
+  const a = parse('Entre contas, Revolut Santander 20', P, now)
+  for (const t of ['afinal foi para a poupança', 'poupança']) { const b = patch(t, a, P, now); assert.deepEqual([b.acc, b.to, b.desc], [...poe, 'Revolut → Poupança Revolut'], t) }
+})

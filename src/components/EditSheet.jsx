@@ -4,7 +4,7 @@ import { CATS, cat } from '../lib/categories.js'
 import { useData, FLUXO } from '../lib/store.jsx'
 import { cents, fmtD } from '../lib/format.js'
 import { fluxoOf } from '../lib/categories.js'
-import { parse } from '../lib/parser.js'
+import { parse, CONTAS } from '../lib/parser.js'
 
 export default function EditSheet ({ r, onClose }) {
   const D = useData()
@@ -65,9 +65,9 @@ export default function EditSheet ({ r, onClose }) {
       {subs.length > 0 && <div className="chips">{subs.map(s => <button key={s} type="button" className="chip" aria-pressed={f.subcategoria === s} onClick={() => set('subcategoria', f.subcategoria === s ? '' : s)}>{s}</button>)}</div>}
       <div className="grid2">
         <label className="field">Pessoa<input list="ppl" value={f.pessoa} placeholder="opcional" onChange={e => set('pessoa', e.target.value)} /><datalist id="ppl">{D.pessoas.map(p => <option key={p} value={p} />)}</datalist></label>
-        <label className="field">{par || r.fluxo2 === 'interno' ? (f.io === 'out' ? 'Sai de' : 'Entra em') : 'Conta'}<select value={f.conta} disabled={ext} onChange={e => set('conta', e.target.value)}>{[...new Set([...D.contas, 'MB Way', 'Dinheiro', 'Outra', f.conta])].map(c => <option key={c}>{c}</option>)}</select></label>
+        <label className="field">{par || r.fluxo2 === 'interno' ? (f.io === 'out' ? 'Sai de' : 'Entra em') : 'Conta'}<select value={f.conta} disabled={ext} onChange={e => set('conta', e.target.value)}>{[...new Set([...D.contas, ...CONTAS, f.conta])].map(c => <option key={c}>{c}</option>)}</select></label>
       </div>
-      {par && <label className="field">{f.io === 'out' ? 'Entra em' : 'Sai de'}<select value={conta2} onChange={e => setConta2(e.target.value)}>{[...new Set([...D.contas, 'MB Way', 'Dinheiro', 'Outra', conta2])].map(c => <option key={c}>{c}</option>)}</select></label>}
+      {par && <label className="field">{f.io === 'out' ? 'Entra em' : 'Sai de'}<select value={conta2} onChange={e => setConta2(e.target.value)}>{[...new Set([...D.contas, ...CONTAS, conta2])].map(c => <option key={c}>{c}</option>)}</select></label>}
       {par && <p className="note">Este movimento entre contas tem duas partes (a saída e a entrada). O que mudares aqui muda nas duas.</p>}
       {f.pessoa && cat(f.categoria).fluxo === 'amigos' && <p className="note">Dica: escolhe para que foi (ex.: Mobilidade › TVDE noite). Assim conta nesse gasto, e o que te devolvem desconta.</p>}
       <label className="field">Nota<input value={f.nota} placeholder="opcional" onChange={e => set('nota', e.target.value)} /></label>

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { accountSeries, lastCheck, parseSaldo, acertosPendentes, alertaFimMes } from './balance.js'
+import { reconcile } from './model.js'
+import { accountSeries, balanceContas, lastCheck, parseSaldo, acertosPendentes, alertaFimMes } from './balance.js'
 const sal = [{ conta: 'Revolut', inicio: '2026-11-01', fim: '2026-11-27', abertura_c: 1000, fecho_c: 1500 }]
 const all = [
   { conta: 'Revolut', data: '2026-11-10', valor_c: 700, origem: 'extrato' },
@@ -53,3 +54,16 @@ test('registos feitos depois de escreveres o saldo, no mesmo dia, contam', () =>
     assert.equal(alertaFimMes([], '2026-12-31'), false)
   })
 }
+test('poupança do Revolut: soma o que lá pões e não conta a dobrar com o extrato', () => {
+  const saldos = [{ conta: 'Revolut', inicio: '2026-12-01', fim: '2026-12-02', abertura_c: 10000, fecho_c: 10000 }]
+  const reais = [{ id: 1, conta: 'Poupança Revolut', quando: '2026-12-03T10:00:00Z', valor_c: 5000 }]
+  const base = { data: '2026-12-04', origem: 'registo', confirmado: true, categoria: 'Poupança & Transferências Internas' }
+  const rows = [{ ...base, id: 1, conta: 'Revolut', valor_c: -9000 }, { ...base, id: 2, conta: 'Poupança Revolut', valor_c: 9000 }]
+  assert.deepEqual(balanceContas(rows, saldos, []), ['Revolut', 'Poupança Revolut'])
+  assert.deepEqual(accountSeries(rows, saldos, reais, 'Poupança Revolut', '2026-12-01', '2026-12-04').map(p => p.v), [0, 0, 5000, 14000])
+  assert.equal(accountSeries(rows, saldos, [], 'Poupança Revolut', '2026-12-04', '2026-12-04'), null)
+  // o extrato do Revolut traz os dois lados: a poupança registada continua a contar no saldo dela
+  const ext = [-9000, 9000].map((v, i) => ({ id: 10 + i, conta: 'Revolut', origem: 'extrato', data: '2026-12-04', valor_c: v, categoria: base.categoria }))
+  const R = reconcile([...rows.map(r => ({ ...r })), ...ext]).rows
+  assert.deepEqual(R.slice(0, 2).map(r => r.estado), ['no extrato', 'confirmado'])
+})

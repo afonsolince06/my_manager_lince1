@@ -1,5 +1,6 @@
 import { cat, fluxoOf, isPorConta } from './categories.js'
 import { monthOf } from './format.js'
+import { POUPANCA } from './parser.js'
 
 // efeito real de um movimento (o finlab guarda em impacto_c a parte já devolvida/partilhada)
 export const efeito = r => (r.impacto_c ?? r.valor_c)
@@ -9,17 +10,20 @@ export function reconcile (rows) {
   const ext = rows.filter(r => r.origem === 'extrato')
   const end = ext.reduce((m, r) => (r.data > m ? r.data : m), '')
   const used = new Set(rows.filter(r => r.liga_a).map(r => r.liga_a))
+  // a poupança só se compara com um extrato dela: o do Revolut não diz de que lado está cada movimento
+  const lado = c => c === POUPANCA
+  const fim = r => (lado(r.conta) ? ext.reduce((m, e) => (lado(e.conta) && e.data > m ? e.data : m), '') : end)
   const dayDiff = (a, b) => (new Date(a + 'T00:00') - new Date(b + 'T00:00')) / 864e5
   for (const r of rows) {
     r.fluxo2 = fluxoOf(r.categoria)
     if (r.origem === 'extrato') { r.estado = 'extrato'; continue }
     let m = r.liga_a ? ext.find(e => e.id === r.liga_a) : null
-    if (!m && r.data <= end) {
-      m = ext.find(e => !used.has(e.id) && e.valor_c === r.valor_c && dayDiff(e.data, r.data) >= -1 && dayDiff(e.data, r.data) <= 3)
+    if (!m && r.data <= fim(r)) {
+      m = ext.find(e => !used.has(e.id) && lado(e.conta) === lado(r.conta) && e.valor_c === r.valor_c && dayDiff(e.data, r.data) >= -1 && dayDiff(e.data, r.data) <= 3)
       if (m) used.add(m.id)
     }
     r.par = m || null
-    r.estado = m ? 'no extrato' : r.data <= end ? 'sem par' : (r.confirmado ? 'confirmado' : 'por confirmar')
+    r.estado = m ? 'no extrato' : r.data <= fim(r) ? 'sem par' : (r.confirmado ? 'confirmado' : 'por confirmar')
   }
   return { rows, fimExtrato: end }
 }
