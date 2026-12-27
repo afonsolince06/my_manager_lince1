@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useData } from '../lib/store.jsx'
 import { useEventos } from '../lib/useCalendar.js'
 import { porDia, scoreSeries, weekDelta, monthMap, prazos as prazosOf, renovacoes, aSeguir, semana, faltamTxt, TIPOS, areaInfo, addDays, porArea, semanaAneis, transitadas } from '../lib/hub.js'
@@ -41,7 +41,8 @@ export default function Hub () {
   const D = useData(); const nav = useNavigate(); const G = useGame()
   const hoje = diaHoje(); const now = new Date(); const agoraMin = now.getHours() * 60 + now.getMinutes() + (hoje < now.toISOString().slice(0, 10) ? 24 * 60 : 0)
   const cal = useEventos(D.prefs.calendarios || [])
-  const [novo, setNovo] = useState(null)
+  const [sp, setSp] = useSearchParams()
+  const [novo, setNovo] = useState(() => (sp.get('nova') === 'tarefa' ? {} : null)) // o widget do iPhone abre /?nova=tarefa
   const rows = useMemo(() => D.all.filter(r => r.estado !== 'no extrato'), [D.all])
   const pd = useMemo(() => porDia(rows, D.orcamentos, hoje), [rows, D.orcamentos, hoje])
   const tarefasA = D.area ? D.tarefas.filter(t => t.area === D.area) : D.tarefas
@@ -183,7 +184,7 @@ export default function Hub () {
       </Section>
 
       </div>
-      {novo && <NewTaskSheet preset={novo} onClose={() => setNovo(null)} />}
+      {novo && <NewTaskSheet preset={novo} onClose={() => { setNovo(null); if (sp.has('nova')) setSp({}, { replace: true }) }} />}
     </>
   )
 }

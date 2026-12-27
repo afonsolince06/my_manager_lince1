@@ -1,0 +1,117 @@
+// Widgets da minha app. Não partilhes este texto: tem a chave que lê os teus dados.
+const APP = '__APP__'
+const CHAVE = '__CHAVE__'
+const AZUL = new Color('#BCE1FF'); const TINTA = new Color('#f4f3f2'); const CINZA = new Color('#a8a4a0')
+const FUNDO = new Color('#161514'); const PISTA = new Color('#ffffff', 0.12); const VERDE = new Color('#86d993'); const AMARELO = new Color('#f0c35a'); const VERMELHO = new Color('#ff9a90')
+const fm = FileManager.local(); const guardado = fm.joinPath(fm.documentsDirectory(), 'widget-app.json')
+
+// vai buscar os dados; sem rede mostra os últimos que guardou
+async function dados () {
+  const r = new Request(APP + '/api/widget'); r.headers = { Authorization: 'Bearer ' + CHAVE }; r.timeoutInterval = 15
+  try {
+    const d = await r.loadJSON()
+    if (r.response.statusCode === 401) { if (fm.fileExists(guardado)) fm.remove(guardado); return { erro: 'Chave inválida. Cria outra na app, em Mais.' } }
+    if (r.response.statusCode !== 200) throw new Error('resposta ' + r.response.statusCode)
+    d.quando = Date.now(); fm.writeString(guardado, JSON.stringify(d)); return d
+  } catch (e) {
+    if (fm.fileExists(guardado)) return { ...JSON.parse(fm.readString(guardado)), velho: true }
+    return { erro: 'Sem ligação à app' }
+  }
+}
+// à mão, porque o Intl nem sempre põe o símbolo no sítio certo
+const eur = c => { const [i, f] = (Math.abs(c) / 100).toFixed(2).split('.'); return (c < 0 ? '−' : '') + i.replace(/\B(?=(\d{3})+$)/g, ' ') + ',' + f + ' €' }
+const texto = (s, t, tam, cor, peso = 'regular') => { const x = s.addText(String(t)); x.font = Font[peso + 'SystemFont'] ? Font[peso + 'SystemFont'](tam) : Font.systemFont(tam); x.textColor = cor; x.lineLimit = 1; return x }
+const valor = (s, t, tam, cor) => { const x = texto(s, t, tam, cor, 'bold'); x.minimumScaleFactor = 0.6; return x }
+const corDe = v => (v >= 80 ? VERDE : v >= 50 ? AZUL : AMARELO)
+
+function anel (v, tam, grosso, letra, tamLetra, cor, pista = PISTA) {
+  const c = new DrawContext(); c.size = new Size(tam, tam); c.opaque = false; c.respectScreenScale = true
+  const r = (tam - grosso) / 2; const m = tam / 2
+  c.setLineWidth(grosso); c.setStrokeColor(pista); c.strokeEllipse(new Rect(grosso / 2, grosso / 2, r * 2, r * 2))
+  if (v > 0) {
+    const p = new Path(); const n = Math.max(2, Math.ceil(v * 1.2)); const pt = i => { const a = -Math.PI / 2 + 2 * Math.PI * (Math.min(v, 100) / 100) * i / n; return new Point(m + r * Math.cos(a), m + r * Math.sin(a)) }
+    p.move(pt(0)); for (let i = 1; i <= n; i++) p.addLine(pt(i))
+    c.addPath(p); c.setStrokeColor(cor); c.setLineWidth(grosso); c.strokePath()
+    c.setFillColor(cor); for (const q of [pt(0), pt(n)]) c.fillEllipse(new Rect(q.x - grosso / 2, q.y - grosso / 2, grosso, grosso))
+  }
+  c.setFont(Font.boldSystemFont(tamLetra)); c.setTextColor(TINTA); c.setTextAlignedCenter()
+  c.drawTextInRect(String(letra), new Rect(0, m - tamLetra * 0.62, tam, tamLetra * 1.3))
+  return c.getImage()
+}
+const imagem = (s, img, tam) => { const i = s.addImage(img); i.imageSize = new Size(tam, tam); return i }
+
+function linha (s, x) {
+  const l = s.addStack(); l.centerAlignContent(); l.url = APP + '/dia'
+  const h = l.addStack(); h.size = new Size(58, 20); h.centerAlignContent(); texto(h, x.h, 13, x.atrasada ? VERMELHO : AZUL, 'semibold').minimumScaleFactor = 0.8; h.addSpacer()
+  const b = l.addStack(); b.size = new Size(7, 7); b.cornerRadius = 3.5; b.backgroundColor = new Color(x.cor); l.addSpacer(8)
+  texto(l, x.t, 13, TINTA); l.addSpacer()
+}
+function botoes (s) {
+  const l = s.addStack(); l.spacing = 8
+  for (const [t, u, forte] of [['+ Gasto', '/assistente', true], ['+ Tarefa', '/?nova=tarefa', false]]) {
+    const b = l.addStack(); b.backgroundColor = forte ? AZUL : new Color('#2c2a28'); b.cornerRadius = 16; b.size = new Size(0, 32); b.centerAlignContent(); b.url = APP + u
+    b.addSpacer(); texto(b, t, 13, forte ? new Color('#0b1a2a') : TINTA, 'semibold'); b.addSpacer()
+  }
+}
+const hora = d => { const x = new Date(d.quando); return `${x.getHours()}:${String(x.getMinutes()).padStart(2, '0')}` }
+const falta = n => (n === 0 ? 'Tudo feito' : n + ' por fazer')
+
+const W = {
+  dinheiro (w, d) {
+    w.url = APP + '/dinheiro'
+    texto(w, 'Gastaste hoje', 12, CINZA); valor(w, eur(d.gastoHoje), 28, AZUL); w.addSpacer()
+    texto(w, d.mes, 12, CINZA); valor(w, eur(d.gastoMes), 20, TINTA); w.addSpacer(4)
+    if (d.velho) texto(w, 'dados das ' + hora(d), 12, CINZA)
+    else if (d.gastoAntes > 0) { const p = Math.round((d.gastoMes / d.gastoAntes - 1) * 100); texto(w, `${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p)}% que em ${d.mesAntes}`, 12, CINZA).minimumScaleFactor = 0.8 }
+  },
+  pontos (w, d) {
+    w.url = APP + '/dia'
+    w.addSpacer(); const l = w.addStack(); l.addSpacer(); imagem(l, anel(d.score || 0, 92, 9, d.score == null ? '—' : d.score + '%', 23, corDe(d.score)), 92); l.addSpacer()
+    w.addSpacer(8); const t = w.addStack(); t.addSpacer(); texto(t, falta(d.porFazer), 13, TINTA); t.addSpacer(); w.addSpacer()
+  },
+  seguir (w, d) {
+    w.url = APP + '/dia'
+    texto(w, d.velho ? 'A seguir · dados das ' + hora(d) : 'A seguir', 12, CINZA); w.addSpacer(4)
+    if (!d.seguir.length) texto(w, 'Nada marcado para hoje', 15, TINTA, 'semibold')
+    const s = w.addStack(); s.layoutVertically(); s.spacing = 1; for (const x of d.seguir.slice(0, 3)) linha(s, x)
+    w.addSpacer(); botoes(w)
+  },
+  dia (w, d) {
+    w.url = APP + '/'
+    const c = w.addStack(); c.centerAlignContent(); const e = c.addStack(); e.layoutVertically()
+    texto(e, d.velho ? d.data + ' · ' + hora(d) : d.data, 12, CINZA); texto(e, falta(d.porFazer), 20, TINTA, 'bold'); c.addSpacer()
+    imagem(c, anel(d.score || 0, 48, 5, d.score == null ? '—' : d.score, 16, corDe(d.score)), 48)
+    w.addSpacer(); const s = w.addStack()
+    d.semana.forEach((x, i) => {
+      if (i) s.addSpacer(); const k = s.addStack(); k.layoutVertically(); k.spacing = 2
+      imagem(k, anel(x.score || 0, 32, 4, x.dia, 11, corDe(x.score)), 32)
+      const q = k.addStack(); q.size = new Size(32, 14); q.addSpacer(); texto(q, 'STQQSSD'[i], 11, x.hoje ? AZUL : CINZA, x.hoje ? 'bold' : 'regular'); q.addSpacer()
+    })
+    w.addSpacer(); const L = w.addStack(); L.layoutVertically(); L.spacing = 3
+    if (!d.seguir.length) texto(L, 'Nada marcado para hoje', 15, TINTA, 'semibold')
+    for (const x of d.seguir.slice(0, 4)) linha(L, x)
+    w.addSpacer(); const n = w.addStack(); n.url = APP + '/dinheiro'
+    const col = (t, v, cor) => { const k = n.addStack(); k.layoutVertically(); texto(k, t, 12, CINZA); valor(k, v, 16, cor) }
+    col('Gasto hoje', eur(d.gastoHoje), AZUL); n.addSpacer(); col(d.mes, eur(d.gastoMes), TINTA); n.addSpacer(); col('Saldo das contas', d.saldo == null ? '—' : eur(d.saldo), TINTA)
+    w.addSpacer(); botoes(w)
+  }
+}
+const B = { // ecrã bloqueado
+  accessoryCircular (w, d) { w.addAccessoryWidgetBackground = true; const l = w.addStack(); l.addSpacer(); imagem(l, anel(d.score || 0, 54, 5, d.score ?? '—', 17, Color.white(), new Color('#ffffff', 0.3)), 54); l.addSpacer() },
+  accessoryRectangular (w, d) { const x = d.seguir[0]; texto(w, x ? `${x.h} · ${x.t}` : 'Nada marcado', 14, Color.white(), 'semibold'); texto(w, falta(d.porFazer), 14, Color.white()); texto(w, 'Hoje ' + eur(d.gastoHoje), 14, Color.white()) },
+  accessoryInline (w, d) { texto(w, 'Hoje ' + eur(d.gastoHoje), 14, Color.white()) }
+}
+
+const fam = config.widgetFamily || 'large'
+const d = await dados()
+const w = new ListWidget()
+w.refreshAfterDate = new Date(Date.now() + 15 * 60000)
+const bloqueado = fam.startsWith('accessory')
+if (!bloqueado) { w.backgroundColor = FUNDO; w.setPadding(14, 14, 14, 14) }
+const par = String(args.widgetParameter || '').trim().toLowerCase()
+if (d.erro) { const t = texto(w, d.erro, bloqueado ? 12 : 14, bloqueado ? Color.white() : TINTA); t.lineLimit = 4; w.url = APP + '/mais' }
+else if (bloqueado) { w.url = APP + '/'; (B[fam] || B.accessoryInline)(w, d) }
+else W[fam === 'small' ? (par.startsWith('pont') ? 'pontos' : 'dinheiro') : fam === 'medium' ? 'seguir' : 'dia'](w, d)
+Script.setWidget(w)
+if (config.runsInApp) await w.presentLarge()
+Script.complete()

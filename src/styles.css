@@ -68,6 +68,7 @@ a{color:inherit;text-decoration:none}
 .cents{color:var(--ink-3);font-size:.55em;font-weight:400}
 .note{margin:6px 0 0;color:var(--ink-2);font-size:.84rem}
 .note code{font-size:.8rem;background:var(--card-2);padding:1px 5px;border-radius:6px}
+.wscript{width:100%;margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card-2);font:12px/1.4 ui-monospace,monospace;resize:none}
 .lead{margin:0 0 12px;color:var(--ink-2)} .lead b{color:var(--ink);font-size:1.2rem} .lead small{color:var(--ink-3)}
 .empty{color:var(--ink-3);font-size:.88rem;margin:8px 0}
 .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
