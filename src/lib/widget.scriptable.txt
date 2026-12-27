@@ -95,7 +95,7 @@ function desenhaSemana (dias, larg, alt) {
     c.setFillColor(new Color('#ffffff', 0.1)); c.fillRect(new Rect(esq, y(t * 60), larg - esq, 1))
     c.setTextColor(CINZA); c.drawTextInRect(String(t).padStart(2, '0'), new Rect(0, y(t * 60) - 6, 20, 13))
   }
-  if (!todos.length) { c.setTextAlignedCenter(); c.setFont(Font.mediumSystemFont(14)); c.setTextColor(CINZA); c.drawTextInRect('Três dias sem nada marcado', new Rect(esq, y((a + b) * 30) - 20, larg - esq, 18)) }
+  if (!todos.length) { c.setTextAlignedCenter(); c.setFont(Font.systemFont(14)); c.setTextColor(CINZA); c.drawTextInRect('Três dias sem nada marcado', new Rect(esq, y((a + b) * 30) - 20, larg - esq, 18)) }
   const agora = new Date(); const min = agora.getHours() * 60 + agora.getMinutes()
   dias.forEach((d, k) => {
     const x0 = esq + k * lc; const hoje = d.data === hojeISO()
