@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ls } from './store.jsx'
-import { parseICS, expand, dayKey } from './ics.js'
+import { parseICS, expand } from './ics.js'
+import { toEventos } from './eventos.js'
 
 // lê os calendários (.ics) através da função /api/ics; guarda a última resposta para abrir logo
 export function useCalendar (urls) {
@@ -25,6 +26,6 @@ export function useCalendar (urls) {
 /** eventos num formato simples: dia, minutos de início/fim, título */
 export function useEventos (urls) {
   const cal = useCalendar(urls)
-  const ev = useMemo(() => cal.events.map(e => ({ dia: dayKey(e.start), ini: e.start.getHours() * 60 + e.start.getMinutes(), fim: dayKey(e.end) === dayKey(e.start) ? e.end.getHours() * 60 + e.end.getMinutes() : 24 * 60, titulo: e.title || '(sem título)', local: e.local, allDay: e.allDay })), [cal.events])
+  const ev = useMemo(() => toEventos(cal.events), [cal.events])
   return { ...cal, ev }
 }

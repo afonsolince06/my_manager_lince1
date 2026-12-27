@@ -5,6 +5,7 @@ import { useData, ls } from '../lib/store.jsx'
 import { Icon, toast } from '../components/ui.jsx'
 import { fluxoOf, ruleFor } from '../lib/categories.js'
 import { FLUXO } from '../lib/store.jsx'
+import WidgetCard from '../components/WidgetCard.jsx'
 
 export default function More ({ theme, setTheme }) {
   const D = useData()
@@ -31,6 +32,7 @@ export default function More ({ theme, setTheme }) {
         <label className="btn primary file"><Icon n="upload" s={18} /> Escolher ficheiro<input type="file" accept=".json,application/json" disabled={busy} onChange={e => e.target.files[0] && importFile(e.target.files[0])} /></label>
         {msg && <p className="note">{msg}</p>}
       </section>
+      <WidgetCard />
       <section className="card">
         <div className="ch"><h2>Aspeto</h2></div>
         <div className="seg">{[['auto', 'Automático'], ['dark', 'Escuro'], ['light', 'Claro']].map(([v, l]) => <button key={v} type="button" aria-pressed={theme === v} onClick={() => setTheme(v)}>{l}</button>)}</div>
