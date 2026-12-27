@@ -38,7 +38,7 @@ function anel (v, tam, grosso, letra, tamLetra, cor, pista = PISTA) {
   c.drawTextInRect(String(letra), new Rect(0, m - tamLetra * 0.62, tam, tamLetra * 1.3))
   return c.getImage()
 }
-const imagem = (s, img, tam) => { const i = s.addImage(img); i.imageSize = new Size(tam, tam); return i }
+const imagem = (s, img, tam) => { const i = s.addImage(img); i.imageSize = typeof tam === 'number' ? new Size(tam, tam) : tam; return i }
 
 function linha (s, x) {
   const l = s.addStack(); l.centerAlignContent(); l.url = APP + '/dia'
@@ -56,7 +56,102 @@ function botoes (s) {
 const hora = d => { const x = new Date(d.quando); return `${x.getHours()}:${String(x.getMinutes()).padStart(2, '0')}` }
 const falta = n => (n === 0 ? 'Tudo feito' : n + ' por fazer')
 
+const fundo = (w, a, b) => { const g = new LinearGradient(); g.colors = [new Color(a), new Color(b)]; g.locations = [0, 1]; g.startPoint = new Point(0, 0); g.endPoint = new Point(1, 1); w.backgroundGradient = g }
+const simbolo = (s, nome, tam, cor) => { const y = SFSymbol.named(nome); if (!y) return; y.applyFont(Font.boldSystemFont(tam)); const i = imagem(s, y.image, tam + 2); i.tintColor = cor }
+const hm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`
+const hojeISO = () => { const x = new Date(); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}` }
+
+function linhaGrafico (v, larg, alt, cor) {
+  const c = new DrawContext(); c.size = new Size(larg, alt); c.opaque = false; c.respectScreenScale = true
+  const lo = Math.min(...v); const gama = Math.max(...v) - lo || 1; const m = 6
+  const pt = i => new Point(m + i * (larg - 2 * m) / (v.length - 1), m + (1 - (v[i] - lo) / gama) * (alt - 2 * m - 6))
+  const area = new Path(); area.move(new Point(m, alt)); v.forEach((_, i) => area.addLine(pt(i))); area.addLine(new Point(larg - m, alt)); area.closeSubpath()
+  c.addPath(area); c.setFillColor(new Color(cor, 0.18)); c.fillPath()
+  const p = new Path(); p.move(pt(0)); v.forEach((_, i) => i && p.addLine(pt(i))); c.addPath(p); c.setStrokeColor(new Color(cor)); c.setLineWidth(2.5); c.strokePath()
+  const f = pt(v.length - 1); c.setFillColor(Color.white()); c.fillEllipse(new Rect(f.x - 5, f.y - 5, 10, 10)); c.setFillColor(new Color(cor)); c.fillEllipse(new Rect(f.x - 3.2, f.y - 3.2, 6.4, 6.4))
+  return c.getImage()
+}
+
+// eventos sobrepostos ficam lado a lado
+function faixas (ev) {
+  const out = []; let grupo = []; let fim = -1
+  const fecha = () => { const n = Math.max(0, ...grupo.map(x => x.col + 1)); for (const x of grupo) out.push({ ...x, n }); grupo = [] }
+  for (const e of ev) {
+    if (e.i >= fim) { fecha(); fim = -1 }
+    let col = 0; while (grupo.some(x => x.col === col && x.f > e.i)) col++
+    grupo.push({ ...e, col }); fim = Math.max(fim, e.f)
+  }
+  fecha(); return out
+}
+function desenhaSemana (dias, larg, alt) {
+  const c = new DrawContext(); c.size = new Size(larg, alt); c.opaque = false; c.respectScreenScale = true
+  const todos = dias.flatMap(x => x.ev)
+  let a = Math.min(8, ...todos.map(e => Math.floor(e.i / 60))); let b = Math.max(19, ...todos.map(e => Math.ceil(e.f / 60)))
+  if (b - a < 8) { a = 8; b = 19 }
+  const topo = 34; const esq = 24; const h = (alt - topo - 6) / (b - a); const lc = (larg - esq) / dias.length; const y = m => topo + (m / 60 - a) * h
+  const passo = b - a > 12 ? 3 : 2
+  c.setFont(Font.systemFont(10)); c.setTextAlignedLeft()
+  for (let t = a; t <= b; t += passo) {
+    c.setFillColor(new Color('#ffffff', 0.1)); c.fillRect(new Rect(esq, y(t * 60), larg - esq, 1))
+    c.setTextColor(CINZA); c.drawTextInRect(String(t).padStart(2, '0'), new Rect(0, y(t * 60) - 6, 20, 13))
+  }
+  if (!todos.length) { c.setTextAlignedCenter(); c.setFont(Font.mediumSystemFont(14)); c.setTextColor(CINZA); c.drawTextInRect('Três dias sem nada marcado', new Rect(esq, y((a + b) * 30) - 20, larg - esq, 18)) }
+  const agora = new Date(); const min = agora.getHours() * 60 + agora.getMinutes()
+  dias.forEach((d, k) => {
+    const x0 = esq + k * lc; const hoje = d.data === hojeISO()
+    c.setTextAlignedCenter(); c.setFont(hoje ? Font.boldSystemFont(12) : Font.systemFont(12)); c.setTextColor(hoje ? AZUL : TINTA); c.drawTextInRect(d.nome, new Rect(x0, 0, lc, 15))
+    if (d.todo.length) { c.setFont(Font.systemFont(10)); c.setTextColor(CINZA); c.drawTextInRect(d.todo[0].slice(0, Math.floor(lc / 6)), new Rect(x0, 15, lc, 12)) }
+    c.setTextAlignedLeft()
+    for (const e of faixas(d.ev)) {
+      const w = (lc - 4) / e.n; const x = x0 + 2 + e.col * w; const alto = Math.max(16, (e.f - e.i) / 60 * h - 2)
+      const p = new Path(); p.addRoundedRect(new Rect(x, y(e.i) + 1, w - 2, alto), 5, 5); c.addPath(p); c.setFillColor(new Color(e.cor, 0.24)); c.fillPath()
+      c.setFillColor(new Color(e.cor)); c.fillRect(new Rect(x, y(e.i) + 4, 3, alto - 6))
+      c.setFont(Font.semiboldSystemFont(10.5)); c.setTextColor(TINTA); c.drawTextInRect(e.t, new Rect(x + 6, y(e.i) + 3, w - 10, Math.max(13, Math.floor((alto - 4) / 13) * 13)))
+    }
+    if (hoje && min >= a * 60 && min <= b * 60) { c.setFillColor(VERMELHO); c.fillRect(new Rect(x0, y(min), lc, 1.5)); c.fillEllipse(new Rect(x0 - 3, y(min) - 2.5, 6, 6)) }
+  })
+  return c.getImage()
+}
+
 const W = {
+  // muda com a hora: de dia o que vem a seguir, à noite o que há amanhã e as rotinas que faltam
+  agora (w, d) {
+    w.url = APP + '/dia'
+    const x = new Date(); const h = x.getHours(); const min = h * 60 + x.getMinutes(); const noite = h >= 21 || h < 5
+    const [a, b, icone] = noite ? ['#3b2f7d', '#120f2e', 'moon.stars.fill'] : h < 12 ? ['#e8893f', '#a3365a', 'sunrise.fill'] : ['#1b5c8f', '#0a1d33', 'sun.max.fill']
+    fundo(w, a, b)
+    const iHoje = d.agenda.findIndex(k => k.data === hojeISO()); const dia = d.agenda[h >= 21 ? iHoje + 1 : iHoje]
+    const p = dia && dia.ev.find(e => noite || e.f > min)
+    const claro = new Color('#ffffff', 0.75); const topo = w.addStack(); topo.centerAlignContent()
+    texto(topo, h >= 21 ? 'Amanhã' : h < 5 ? 'De manhã' : h < 12 ? 'Bom dia' : 'A seguir', 12, claro, 'semibold'); topo.addSpacer(); simbolo(topo, icone, 14, new Color('#ffe9a8'))
+    w.addSpacer(2)
+    const solta = d.seguir.find(k => k.h === 'hoje' || k.atrasada)
+    const [grande, frase] = p ? [!noite && p.i <= min ? 'Agora' : hm(p.i), p.t] : noite ? ['Livre', 'Nada marcado'] : d.porFazer ? [String(d.porFazer), solta ? 'por fazer · ' + solta.t : 'por fazer hoje'] : ['Livre', 'Tudo feito por hoje']
+    valor(w, grande, 32, Color.white()); const t = texto(w, frase, 14, Color.white(), 'semibold'); t.lineLimit = 2; t.minimumScaleFactor = 0.85
+    w.addSpacer()
+    const pe = d.velho ? 'dados das ' + hora(d) : noite && d.rotinas.length ? 'Falta: ' + d.rotinas[0] : p && d.porFazer ? d.porFazer + ' por fazer' : 'Hoje ' + eur(d.gastoHoje)
+    texto(w, pe, 12, claro)
+  },
+  saldo (w, d) {
+    w.url = APP + '/dinheiro'; fundo(w, '#12406b', '#0a1d33')
+    const claro = new Color('#ffffff', 0.72); const l = w.addStack(); const e = l.addStack(); e.layoutVertically()
+    texto(e, d.velho ? 'Saldo · dados das ' + hora(d) : 'Saldo das contas', 12, claro); valor(e, d.saldo == null ? '—' : eur(d.saldo), 30, Color.white())
+    if (d.saldos7.length) { const v = d.saldos7[7] - d.saldos7[0]; texto(e, `${v > 0 ? '+' : ''}${eur(v)} em 7 dias`, 12, v < 0 ? new Color('#ffb4ab') : new Color('#7fe0b5'), 'semibold') }
+    l.addSpacer(); if (d.saldos7.length) imagem(l, linhaGrafico(d.saldos7, 112, 52, '#7fe0b5'), new Size(112, 52))
+    w.addSpacer(); const c = w.addStack(); c.spacing = 8
+    for (const [nome, v, forte] of [['Gasto hoje', d.gastoHoje, true], ...d.contas.slice(0, 2).map(k => [k.nome, k.v])]) {
+      const k = c.addStack(); k.layoutVertically(); k.backgroundColor = forte ? AZUL : new Color('#ffffff', 0.09); k.cornerRadius = 13; k.setPadding(7, 10, 7, 4); k.size = new Size(0, 46)
+      const tinta = forte ? new Color('#0b1a2a') : Color.white()
+      const n = k.addStack(); texto(n, nome, 11, forte ? tinta : claro); n.addSpacer(); valor(k, eur(v), 15, tinta)
+    }
+  },
+  semana (w, d) {
+    w.url = APP + '/dia'; fundo(w, '#20242c', '#111317')
+    const s = Device.screenSize(); const m = Math.min(s.width, s.height)
+    const [lw, lh] = m >= 428 ? [364, 382] : m >= 414 ? [360, 376] : m >= 390 ? [338, 354] : [329, 345]
+    const l = w.addStack(); l.centerAlignContent(); texto(l, 'Os teus dias', 17, TINTA, 'bold'); l.addSpacer(); texto(l, d.velho ? 'dados das ' + hora(d) : falta(d.porFazer), 12, CINZA)
+    w.addSpacer(8); imagem(w, desenhaSemana(d.agenda, lw - 28, lh - 60), new Size(lw - 28, lh - 60)); w.addSpacer()
+  },
   dinheiro (w, d) {
     w.url = APP + '/dinheiro'
     texto(w, 'Gastaste hoje', 12, CINZA); valor(w, eur(d.gastoHoje), 28, AZUL); w.addSpacer()
@@ -102,6 +197,8 @@ const B = { // ecrã bloqueado
   accessoryInline (w, d) { texto(w, 'Hoje ' + eur(d.gastoHoje), 14, Color.white()) }
 }
 
+// o primeiro de cada tamanho é o que aparece sem escrever nada em Parameter
+const OPCOES = { small: ['agora', 'dinheiro', 'pontos'], medium: ['saldo', 'seguir'], large: ['semana', 'dia'] }
 const fam = config.widgetFamily || 'large'
 const d = await dados()
 const w = new ListWidget()
@@ -111,7 +208,7 @@ if (!bloqueado) { w.backgroundColor = FUNDO; w.setPadding(14, 14, 14, 14) }
 const par = String(args.widgetParameter || '').trim().toLowerCase()
 if (d.erro) { const t = texto(w, d.erro, bloqueado ? 12 : 14, bloqueado ? Color.white() : TINTA); t.lineLimit = 4; w.url = APP + '/mais' }
 else if (bloqueado) { w.url = APP + '/'; (B[fam] || B.accessoryInline)(w, d) }
-else W[fam === 'small' ? (par.startsWith('pont') ? 'pontos' : 'dinheiro') : fam === 'medium' ? 'seguir' : 'dia'](w, d)
+else W[(OPCOES[fam] || OPCOES.large).find(k => par.startsWith(k)) || (OPCOES[fam] || OPCOES.large)[0]](w, d)
 Script.setWidget(w)
 if (config.runsInApp) await w.presentLarge()
 Script.complete()

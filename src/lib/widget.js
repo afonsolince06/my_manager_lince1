@@ -1,11 +1,27 @@
 // Resumo para o widget do iPhone: as mesmas contas da Início e do Dinheiro, num JSON pequeno.
 import { reconcile, counted, summary, efeito } from './model.js'
 import { accountSeries, balanceContas, contaNoSaldo } from './balance.js'
-import { porDia, semanaAneis, aSeguir, prazos, ativa, areaInfo, diasEntre } from './hub.js'
+import { porDia, semanaAneis, aSeguir, prazos, ativa, areaInfo, diasEntre, addDays } from './hub.js'
 import { rotinaHoje } from './life.js'
 import { isoDay, diaDe, monthOf, MES, MESES, cap } from './format.js'
 
 const SEM_AREA = '#a8a4a0'
+const AZUL = '#BCE1FF' // eventos do calendário
+const DS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
+const minutos = h => { const [a, b] = h.split(':').map(Number); return a * 60 + (b || 0) }
+
+/** três dias a partir de `dia`: eventos do calendário e tarefas com hora, em minutos desde a meia-noite */
+export function agenda (tarefas, eventos, dia) {
+  return [0, 1, 2].map(n => {
+    const d = addDays(dia, n)
+    const ev = [
+      ...eventos.filter(e => e.dia === d && !e.allDay).map(e => ({ i: e.ini, f: Math.max(e.fim, e.ini + 15), t: e.titulo, cor: AZUL })),
+      ...tarefas.filter(t => !t.feito && ativa(t) && t.data === d && t.hora).map(t => ({ i: minutos(t.hora), f: Math.min(minutos(t.hora) + 45, 1440), t: t.titulo, cor: cor(t.area) }))
+    ].sort((a, b) => a.i - b.i || a.f - b.f)
+    return { data: d, nome: `${DS[new Date(d + 'T12:00').getDay()]} ${+d.slice(8)}`, todo: eventos.filter(e => e.dia === d && e.allDay).map(e => e.titulo).slice(0, 2), ev }
+  })
+}
+
 const cor = a => (a ? areaInfo(a).cor : SEM_AREA)
 
 /** eventos: [{dia, ini, fim, titulo, allDay}] do calendário */
@@ -22,7 +38,8 @@ export function resumo (d, eventos, agora) {
   const noMes = rows.filter(r => monthOf(r.data) === mes)
   const ateHoje = rows.filter(r => monthOf(r.data) === antes && r.data.slice(8) <= cal.slice(8))
   const contas = balanceContas(all, d.saldos, d.reais).filter(contaNoSaldo)
-  const series = contas.map(c => accountSeries(all, d.saldos, d.reais, c, cal, cal)).filter(Boolean)
+  const series = contas.map(c => ({ c, s: accountSeries(all, d.saldos, d.reais, c, addDays(cal, -7), cal) })).filter(x => x.s)
+  const saldos7 = series.length ? series[0].s.map((_, i) => series.reduce((t, x) => t + x.s[i].v, 0)) : []
 
   const pd = porDia(rows, d.orcamentos, hoje)
   const diasMes = new Date(+hoje.slice(0, 4), +hoje.slice(5, 7), 0).getDate()
@@ -52,9 +69,13 @@ export function resumo (d, eventos, agora) {
     mes: cap(MESES[m - 1]),
     gastoAntes: ateHoje.length ? summary(ateHoje).gasto : null,
     mesAntes: MES[+antes.slice(5) - 1],
-    saldo: series.length ? series.reduce((s, x) => s + x[0].v, 0) : null,
+    saldo: series.length ? saldos7[7] : null,
+    saldos7, // um por dia, de há uma semana até hoje
+    contas: series.map(x => ({ nome: x.c, v: x.s[7].v })),
     score: semana.find(x => x.hoje)?.score ?? null,
     porFazer: abertas.length + rotinas.length,
+    rotinas: rotinas.map(r => r.titulo),
+    agenda: agenda(d.tarefas, eventos, cal),
     semana, seguir
   }
 }

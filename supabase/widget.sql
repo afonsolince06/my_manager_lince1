@@ -1,17 +1,16 @@
 -- Widget do iPhone: uma chave só de leitura, criada no site em Mais. Aqui fica só o hash; a chave nunca é guardada.
-create table if not exists public.widget_chaves (
+create table public.widget_chaves (
   hash text primary key check (hash ~ '^[0-9a-f]{64}$'),
   criado timestamptz not null default now(),
   usado_em timestamptz
 );
 alter table public.widget_chaves enable row level security;
-drop policy if exists widget_chaves_dono on public.widget_chaves;
 create policy widget_chaves_dono on public.widget_chaves for all to authenticated using (e_dono()) with check (e_dono());
 revoke all on public.widget_chaves from anon;
 grant select, insert, delete on public.widget_chaves to authenticated;
 
 -- Com uma chave válida devolve só o que o widget precisa (sem descrições nem nomes de pessoas). Sem ela devolve null.
-create or replace function public.widget_dados (p_chave text) returns jsonb
+create function public.widget_dados (p_chave text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare h text := encode(sha256(convert_to(coalesce(p_chave, ''), 'UTF8')), 'hex');
 begin

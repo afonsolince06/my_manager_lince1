@@ -9,7 +9,7 @@ process.env.TZ = 'Europe/Lisbon' // o servidor corre em UTC e as contas usam a h
 
 async function eventosDe (urls, agora) {
   const from = new Date(agora); from.setDate(from.getDate() - 1); from.setHours(0, 0, 0, 0)
-  const to = new Date(from); to.setDate(to.getDate() + 3)
+  const to = new Date(from); to.setDate(to.getDate() + 4) // ontem (antes das 2h ainda é "hoje") até depois de amanhã
   // um calendário em baixo não pode deixar o widget sem o resto
   const r = await Promise.allSettled(urls.map(async u => toEventos(expand(parseICS(await lerCalendario(u, AbortSignal.timeout(5000))), from, to))))
   return r.flatMap(x => (x.status === 'fulfilled' ? x.value : []))

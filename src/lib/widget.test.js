@@ -35,3 +35,9 @@ test('widget: à 1h as tarefas ainda são do dia anterior, mas o dinheiro já é
   const r = resumo(base, [], em(1, 17))
   assert.equal(r.gastoHoje, 0); assert.equal(r.data, '16 de dezembro'); assert.equal(r.porFazer, 3)
 })
+test('widget: saldo por conta e dos últimos 7 dias, e agenda de três dias com tarefas com hora', () => {
+  const r = resumo(base, [{ dia: '2026-12-17', ini: 540, fim: 600, titulo: 'Aula' }, { dia: '2026-12-18', ini: 0, fim: 1440, titulo: 'Feriado', allDay: true }], em(15))
+  assert.deepEqual(r.contas, [{ nome: 'Revolut', v: 5660 }]); assert.equal(r.saldos7.length, 8); assert.equal(r.saldos7[7], r.saldo); assert.equal(r.saldos7[6], 10000)
+  assert.deepEqual(r.agenda.map(x => [x.nome, x.ev.map(e => e.t), x.todo]), [['Qua 16', ['Com hora'], []], ['Qui 17', ['Aula'], []], ['Sex 18', [], ['Feriado']]])
+  assert.deepEqual(r.rotinas, ['Ler'])
+})
