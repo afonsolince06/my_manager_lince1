@@ -11,9 +11,9 @@ export const ativa = t => t.estado !== 'cancelada'
 
 // ---------- áreas ----------
 export const AREAS_BASE = [
-  { id: 'Pessoal', e: '🍃', cor: '#c6efdc' },
-  { id: 'Universidade', e: '🎓', cor: '#BCE1FF' },
-  { id: 'JDC', e: '💼', cor: '#f7e3b5' }
+  { id: 'Pessoal', e: '🍃', ic: 'leaf', cor: '#c6efdc' },
+  { id: 'Universidade', e: '🎓', ic: 'cap', cor: '#BCE1FF' },
+  { id: 'JDC', e: '💼', ic: 'brief', cor: '#f7e3b5' }
 ]
 export const areaInfo = (id, extra = []) => [...AREAS_BASE, ...extra].find(a => a.id === id) || { id, e: '📁', cor: '#d9d1fb' }
 
@@ -73,7 +73,7 @@ export function monthMap (ctx, m, hoje) {
 }
 
 // ---------- prazos (exames, entregas) ----------
-export const TIPOS = { exame: { t: 'Exame', e: '📝' }, entrega: { t: 'Entrega', e: '📤' }, apresentacao: { t: 'Apresentação', e: '🎤' } }
+export const TIPOS = { exame: { t: 'Exame', ic: 'note', e: '📝' }, entrega: { t: 'Entrega', ic: 'upload', e: '📤' }, apresentacao: { t: 'Apresentação', ic: 'mic', e: '🎤' } }
 export function prazos (tarefas, projetos, hoje, dias = 30) {
   const a = tarefas.filter(t => t.tipo && !t.feito && ativa(t) && t.data && t.data >= hoje && diasEntre(hoje, t.data) <= dias)
     .map(t => ({ k: 't' + t.id, titulo: t.titulo, data: t.data, hora: t.hora, tipo: t.tipo, area: t.area, projeto: t.projeto, faltam: diasEntre(hoje, t.data) }))

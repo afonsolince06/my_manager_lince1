@@ -4,8 +4,8 @@ import { useData } from '../lib/store.jsx'
 import { monthStatus, budgetName, PTS } from '../lib/game.js'
 import GameCard from './Game.jsx'
 import { SPEND_CATS, cat, catName } from '../lib/categories.js'
-import { eur, eurS, fmtD, today, monthOf, cents } from '../lib/format.js'
-import { Section, Sheet, toast } from './ui.jsx'
+import { eur, today, monthOf, cents } from '../lib/format.js'
+import { Icon, Section, Sheet, toast } from './ui.jsx'
 
 export default function Budgets () {
   const D = useData(); const nav = useNavigate()
@@ -27,15 +27,17 @@ export default function Budgets () {
       </>}
       {B.length > 0 && <>
         <GameCard />
-        <ul className="bars budg">
+        <ul className="budg">
           {rows.map(({ b, s }) => {
-            const pct = s.gasto / s.limite, over = s.gasto > s.limite, behind = !over && s.gasto > s.ritmo
-            const col = over ? 'var(--neg)' : behind ? 'var(--warn)' : 'var(--pos)'
+            const over = s.gasto > s.limite, behind = !over && s.gasto > s.ritmo
+            const k = over ? 'over' : behind ? 'behind' : 'good'
             return (
-              <li key={b.id}><button type="button" onClick={() => nav('/categoria/' + encodeURIComponent(b.categoria))}>
-                <span className="b-t"><span className="b-n"><span className="dot" style={{ background: cat(b.categoria).cor }} /> {budgetName(b, catName)}</span><span className="b-v num">{eur(s.gasto)} <small>/ {eur(s.limite)}</small></span></span>
-                <span className="track"><i style={{ width: Math.min(100, Math.max(2, pct * 100)) + '%', background: col }} />{!s.fechado && <em style={{ left: Math.min(100, s.ritmo / s.limite * 100) + '%' }} title="onde devias estar hoje" />}</span>
-                <span className="b-s" style={{ color: col }}>{over ? `Passaste ${eur(-s.falta)} do limite` : s.fechado ? `Cumpriste, sobraram ${eur(s.falta)}` : behind ? `${eur(-s.folgaRitmo)} acima do ritmo · ainda tens ${eur(s.falta)}` : `No ritmo · ainda tens ${eur(s.falta)}`}</span>
+              <li key={b.id}><button type="button" className={k} onClick={() => nav('/categoria/' + encodeURIComponent(b.categoria))}>
+                <span className="bu-h"><Icon n={cat(b.categoria).ic || 'help'} s={16} /><span>{b.subcategoria || catName(b.categoria)}</span></span>
+                <b className="num">{eur(Math.abs(s.falta))}</b>
+                <span className="bu-s">{over ? 'acima do limite' : s.fechado ? 'por gastar, cumpriste' : behind ? 'livres, mas vais depressa' : 'livres, no ritmo'}</span>
+                <span className="track"><i style={{ width: Math.min(100, Math.max(2, s.gasto / s.limite * 100)) + '%' }} />{!s.fechado && <em style={{ left: Math.min(100, s.ritmo / s.limite * 100) + '%' }} title="onde devias estar hoje" />}</span>
+                <small className="num">{eur(s.gasto)} de {eur(s.limite)}</small>
               </button></li>
             )
           })}

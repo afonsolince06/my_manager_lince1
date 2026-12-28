@@ -52,8 +52,7 @@ export function Person () {
   const net = R.reduce((s, r) => s + r.valor_c, 0), netAll = all.reduce((s, r) => s + r.valor_c, 0)
   return (
     <>
-      <TopBar />
-      <Link className="back" to="/amigos"><Icon n="left" s={18} />Amigos</Link>
+      <TopBar back="/amigos" />
       <section className="card">
         <div className="person"><Avatar name={nome} size={56} /><div><h2>{nome}</h2><p className="note">Este mês <b className={net > 0 ? 'pos' : ''}><Money c={net} signed /></b> · desde sempre <b className={netAll > 0 ? 'pos' : ''}><Money c={netAll} signed /></b></p></div></div>
         <ul className="kv">{byCat(R).map(c => <li key={c.k}><span>{catName(c.id)}{c.sub ? ' › ' + c.sub : ''}</span><b className={'num ' + (c.v > 0 ? 'pos' : '')}>{eurS(c.v)}</b></li>)}</ul>
