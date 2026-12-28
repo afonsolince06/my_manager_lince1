@@ -4,6 +4,7 @@ import { LIFE_PTS } from '../lib/life.js'
 import { diaHoje as today, diaDe, fmtD, isoDay } from '../lib/format.js'
 import { Icon, Section, Sheet, toast } from './ui.jsx'
 import { TIPOS, ativa } from '../lib/hub.js'
+import { lerTarefa } from '../lib/quando.js'
 import { AreaIcon, useAreas } from './Areas.jsx'
 
 const addDays = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return isoDay(x) }
@@ -41,6 +42,22 @@ function useProjects () {
 function NewProject ({ onPick, close, area }) {
   const D = useData(); const [v, setV] = useState('')
   return <form className="pm-new" onSubmit={async e => { e.preventDefault(); const n = v.trim(); if (!n) return; try { if (!D.projetos.some(p => p.nome === n)) await D.addProjeto({ nome: n, area: area || 'Universidade', estado: 'em_curso' }); onPick(n); close() } catch (er) { toast('Não guardei: ' + er.message) } }}><input value={v} onChange={e => setV(e.target.value)} placeholder="Novo projeto" aria-label="Novo projeto" /><button type="submit">+</button></form>
+}
+
+// datas e horas escritas no nome da tarefa ("amanhã às 15h"). O que escolhes nos botões ganha sempre ao que está escrito
+const soLinha = ({ pickDate, pickHora, mData, mHora, literal, ...row }) => row
+export function lida (f, hoje) {
+  if (f.literal) return f
+  const { titulo, data, hora } = lerTarefa(f.titulo, hoje)
+  if (!data && !hora) return f
+  return { ...f, titulo, data: f.mData ? f.data : data || f.data || hoje, hora: f.mHora ? f.hora : hora || f.hora, percebi: true }
+}
+const marca = (k, v) => (k === 'titulo' ? { titulo: v, ...(!v && { literal: false }) } : { [k]: v, ...(k === 'data' && { mData: true }), ...(k === 'hora' && { mHora: true }) })
+function Percebi ({ f, L, set }) {
+  const t = today()
+  if (f.literal) return <p className="quando">Fica com o texto tal como está. <button type="button" className="linkbtn" onClick={() => set('literal', false)}>Usar a data</button></p>
+  if (!L.percebi) return null
+  return <p className="quando" aria-live="polite"><Icon n="cal" s={16} /><span><b>{L.titulo}</b> {L.data === t ? 'hoje' : L.data === addDays(t, 1) ? 'amanhã' : fmtD(L.data)}{L.hora ? ' às ' + L.hora : ''}</span><button type="button" className="linkbtn" onClick={() => set('literal', true)}>Deixar o texto</button></p>
 }
 
 export function Fields ({ f, set, projects, full }) {
@@ -106,7 +123,8 @@ export default function Tasks () {
   const [opts, setOpts] = useState(false)
   const [g, setG] = useState(() => ls.get('t:group', 'data'))
   const [edit, setEdit] = useState(null)
-  const set = (k, v) => setF(x => ({ ...x, [k]: v }))
+  const set = (k, v) => setF(x => ({ ...x, ...marca(k, v) }))
+  const L = lida(f, t)
   const [lista, setListaRaw] = useState(() => ls.get('t:lista', 'todas'))
   const setLista = v => { setListaRaw(v); ls.set('t:lista', v) }
   const T = D.tarefas.filter(x => ativa(x) && (!D.area || x.area === D.area))
@@ -122,8 +140,7 @@ export default function Tasks () {
   const sortT = (a, b) => (a.data || '9999').localeCompare(b.data || '9999') || (a.hora || '99').localeCompare(b.hora || '99') || b.prioridade - a.prioridade
 
   async function add (e) {
-    e.preventDefault(); const titulo = f.titulo.trim(); if (!titulo) return
-    const { pickDate, pickHora, ...row } = f
+    e.preventDefault(); const { percebi, ...row } = soLinha(L); const titulo = row.titulo.trim(); if (!titulo) return
     try { await D.addTarefa({ ...row, titulo }); ls.set('t:area', f.area); setF({ ...empty(), area: f.area, projeto: f.projeto }); setOpts(false) } catch (er) { toast('Não guardei: ' + er.message) }
   }
 
@@ -148,10 +165,11 @@ export default function Tasks () {
   return (
     <Section id="tarefas" title="Tarefas" right={abertas.length || ''}>
       <form className="t-add" onSubmit={add}>
-        <input value={f.titulo} onChange={e => set('titulo', e.target.value)} onFocus={() => setOpts(true)} placeholder="Nova tarefa" aria-label="Nova tarefa" />
+        <input value={f.titulo} onChange={e => set('titulo', e.target.value)} onFocus={() => setOpts(true)} placeholder="Ex.: Dentista amanhã às 15h" aria-label="Nova tarefa" />
         <button className="ibtn" type="submit" aria-label="Adicionar"><Icon n="plus" /></button>
       </form>
-      {opts && <Fields f={f} set={set} projects={projects} />}
+      <Percebi f={f} L={L} set={set} />
+      {opts && <Fields f={L} set={set} projects={projects} />}
       <div className="chips scroll t-lst">{LISTAS.map(([k, l, R]) => <button key={k} type="button" className="chip" aria-pressed={lista === k} onClick={() => setLista(k)}>{l} <b className="num">{R.length}</b></button>)}</div>
       <div className="t-bar">
         <Pop label={<>Por {GROUPS.find(x => x[0] === g)[1]} <Icon n="down" s={14} /></>} value={g} onChange={v => { setG(v); ls.set('t:group', v) }} options={GROUPS.map(([v, l]) => [v, 'Por ' + l])} />
@@ -191,12 +209,13 @@ export function TaskSheet ({ x, onClose }) {
 export function NewTaskSheet ({ onClose, preset = {} }) {
   const D = useData(); const projects = useProjects(); const t = today()
   const [f, setF] = useState({ titulo: '', data: t, area: D.area || '', projeto: '', prioridade: 0, hora: null, repetir: '', pontos: 1, tipo: '', ...preset })
-  const set = (k, v) => setF(x => ({ ...x, [k]: v }))
-  async function save (e) { e?.preventDefault(); const titulo = f.titulo.trim(); if (!titulo) return toast('Escreve a tarefa.'); const { pickDate, pickHora, ...row } = f; try { await D.addTarefa({ ...row, titulo }); toast(f.tipo ? 'Prazo guardado.' : 'Tarefa criada.'); onClose() } catch (er) { toast('Não guardei: ' + er.message) } }
+  const set = (k, v) => setF(x => ({ ...x, ...marca(k, v) })); const L = lida(f, t)
+  async function save (e) { e?.preventDefault(); const { percebi, ...row } = soLinha(L); const titulo = row.titulo.trim(); if (!titulo) return toast('Escreve a tarefa.'); try { await D.addTarefa({ ...row, titulo }); toast(f.tipo ? 'Prazo guardado.' : 'Tarefa criada.'); onClose() } catch (er) { toast('Não guardei: ' + er.message) } }
   return (
     <Sheet title={preset.tipo ? 'Novo prazo' : 'Nova tarefa'} onClose={onClose}>
-      <form onSubmit={save}><label className="field">{preset.tipo ? 'O quê' : 'Tarefa'}<input autoFocus value={f.titulo} onChange={e => set('titulo', e.target.value)} placeholder={preset.tipo ? 'Exame de Estatística, entrega do relatório…' : 'O que tens de fazer?'} /></label></form>
-      <Fields f={f} set={set} projects={projects} />
+      <form onSubmit={save}><label className="field">{preset.tipo ? 'O quê' : 'Tarefa'}<input autoFocus value={f.titulo} onChange={e => set('titulo', e.target.value)} placeholder={preset.tipo ? 'Exame de Estatística, entrega do relatório…' : 'Ex.: Dentista amanhã às 15h'} /></label></form>
+      <Percebi f={f} L={L} set={set} />
+      <Fields f={L} set={set} projects={projects} />
       <button className="btn primary" type="button" style={{ width: '100%', marginTop: 12 }} onClick={save}>Guardar</button>
     </Sheet>
   )

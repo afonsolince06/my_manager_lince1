@@ -40,3 +40,22 @@ export function seguidas (r, feitos, hoje) {
   for (const x of historico(r, feitos, hoje, 120).reverse()) { if (x.e === 'feita') n++; else if (x.e === 'falhada') break }
   return n
 }
+
+/** um total por mês, do mais antigo para o mais recente (meses = lista AAAA-MM) */
+export function porMes (rows, meses, f = '') {
+  const out = Object.fromEntries([...meses].sort().map(m => [m, { m, v: 0, n: 0 }]))
+  for (const r of rows) { const x = out[r.data.slice(0, 7)]; if (!x) continue; const v = valorDia(r, f); if (v) { x.v += v; x.n++ } }
+  return Object.values(out)
+}
+/** quanto vais gastar até ao fim do mês se continuares ao mesmo ritmo. As subscrições já pagas não se repetem.
+ *  null nos primeiros dias (o ritmo ainda não diz nada), no último dia e nos outros meses */
+export function previsao (rows, mes, hoje) {
+  if (hoje.slice(0, 7) !== mes) return null
+  const [y, m] = mes.split('-').map(Number); const dias = new Date(y, m, 0).getDate(), d = +hoje.slice(8, 10)
+  if (d < 7 || d >= dias) return null
+  let gasto = 0, fixo = 0
+  for (const r of rows) { if (r.data.slice(0, 7) !== mes) continue; const v = valorDia(r); gasto += v; if (r.categoria === 'Subscrições') fixo += v }
+  if (gasto <= 0) return null
+  const ritmo = Math.max(0, gasto - fixo) / d
+  return { total: Math.round(gasto + ritmo * (dias - d)), ritmo: Math.round(ritmo), faltam: dias - d }
+}

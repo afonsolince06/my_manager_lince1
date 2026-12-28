@@ -12,7 +12,7 @@ export const monthOf = d => d.slice(0, 7)
 export function dayLabel (d) {
   const t = today(); if (d === t) return 'Hoje'
   const y = new Date(); y.setDate(y.getDate() - 1); if (d === isoDay(y)) return 'Ontem'
-  return fmtD(d)
+  return fmtD(d) + (d.slice(0, 4) === t.slice(0, 4) ? '' : ' ' + d.slice(0, 4))
 }
 // "12,50" | "12.5" | "1.234,56" -> cêntimos
 export function cents (v) {

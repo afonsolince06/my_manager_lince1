@@ -1,20 +1,24 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { useData, toRow, ls } from '../lib/store.jsx'
 import { parse, patch, isCorrection, looksQuestion, parseQuestion, INTERNO, CONTAS, otherAcc, arrow } from '../lib/parser.js'
 import { CATS, SPEND_CATS, cat, catName } from '../lib/categories.js'
 import { efeito, summary } from '../lib/model.js'
-import { cents, eur, eurS, fmtD, norm, today } from '../lib/format.js'
-import { Icon, Seg, toast } from '../components/ui.jsx'
-import { intent, planoMsg, semanaTxt, focoTxt, prazosTxt } from '../lib/assist.js'
+import { cents, eur, eurS, fmtD, isoDay, norm, today } from '../lib/format.js'
+import { CatTile, Icon, Seg, toast } from '../components/ui.jsx'
+import { intent, pedidoTarefa, planoMsg, semanaTxt, focoTxt, prazosTxt } from '../lib/assist.js'
 import { useEventos } from '../lib/useCalendar.js'
 import { diaHoje } from '../lib/format.js'
 import { porDia } from '../lib/hub.js'
 import { useNavigate } from 'react-router-dom'
 import Me from '../components/Me.jsx'
 import EditSheet from '../components/EditSheet.jsx'
+import CatPick from '../components/CatPick.jsx'
+import { TaskSheet } from '../components/Tasks.jsx'
+import { lerTarefa } from '../lib/quando.js'
+import { frequentes } from '../lib/frequentes.js'
 
-const QUICK = ['✨ Planeia o meu dia', '🎯 Em que me devo focar?', '⏳ Próximos prazos', '📊 Resumo da semana', '🚕 Quanto gastei em TVDE este mês?', '🎲 Saldo das apostas?']
+const QUICK = [['spark', 'Planeia o meu dia'], ['target', 'Em que me devo focar?'], ['clock', 'Próximos prazos'], ['chart', 'Resumo da semana'], ['car', 'Quanto gastei em TVDE este mês?'], ['dice', 'Saldo das apostas?']]
 
 function PlanCard ({ m, onApply }) {
   const nav = useNavigate()
@@ -22,7 +26,7 @@ function PlanCard ({ m, onApply }) {
   const sug = m.blocos.filter(b => b.sugerido)
   return (
     <div className="xcard plan">
-      <div className="xc-top"><span className="k">🗓️ O teu dia, planeado</span><span className="pill-n">{m.blocos.length} blocos</span></div>
+      <div className="xc-top"><span className="k">O teu dia, planeado</span><span className="pill-n">{m.blocos.length} blocos</span></div>
       <ul className="pl">{m.blocos.map((b, i) => <li key={i} className={b.tipo}><span className="num">{b.h}</span><i /><span><b>{b.titulo}</b><small>{b.tipo === 'evento' ? `até ${b.hFim} · calendário` : b.sugerido ? `${b.hFim} · sugerido${b.prioridade ? ' · prioridade ' + ['', 'baixa', 'média', 'alta'][b.prioridade] : ''}` : 'hora marcada'}</small></span></li>)}</ul>
       {m.sobra.length > 0 && <p className="note">Não coube hoje: {m.sobra.join(', ')}.</p>}
       {m.state === 'applied' ? <p className="ok">✓ Horas guardadas nas tarefas.</p> : (
@@ -35,7 +39,7 @@ function PlanCard ({ m, onApply }) {
   )
 }
 
-const SUGS = ['Uber 7,40 noite', 'Café 1,20 Saudade', 'Entrada 120 mesada', 'Recebi 6 da Ana do jantar', 'Quanto gastei em Uber este mês?', 'Saldo das apostas?']
+const SUGS = ['Uber 7,40 noite', 'Entrada 120 mesada', 'Recebi 6 da Ana do jantar', 'Lembra-me de ligar ao dentista amanhã às 15h', 'Quanto gastei em Uber este mês?']
 const store = { get: () => { try { return JSON.parse(sessionStorage.getItem('chat') || '[]') } catch { return [] } }, set: v => { try { sessionStorage.setItem('chat', JSON.stringify(v.slice(-40))) } catch {} } }
 
 // já guardado: mostra o movimento como está agora e, ao tocar, abre a edição desse mesmo movimento
@@ -48,6 +52,14 @@ function AddedCard ({ m, r, onOpen }) {
       <b className={'num ' + (!tr && r.valor_c > 0 ? 'pos' : '')}>{(tr ? '' : r.valor_c > 0 ? '+' : '−') + eur(Math.abs(r.valor_c))}</b><Icon n="edit" s={16} />
     </button>
   )
+}
+
+// tarefa criada a partir da conversa: mostra-a como está agora; tocar abre a edição
+function TaskCard ({ t, onOpen }) {
+  if (!t) return <div className="xcard done muted">Tarefa apagada</div>
+  const h = diaHoje(); const am = new Date(h + 'T12:00'); am.setDate(am.getDate() + 1)
+  const q = !t.data ? 'sem data' : t.data === h ? 'hoje' : t.data === isoDay(am) ? 'amanhã' : fmtD(t.data)
+  return <button type="button" className="xcard done" onClick={onOpen} aria-label={`Editar ${t.titulo}`}><Icon n="check" s={18} /><span>Tarefa criada: {t.titulo}<small>{q}{t.hora ? ' às ' + t.hora : ''} · toca para editar</small></span><Icon n="edit" s={16} /></button>
 }
 
 function Card ({ m, onChange, onAdd, onCancel, pessoas }) {
@@ -70,7 +82,7 @@ function Card ({ m, onChange, onAdd, onCancel, pessoas }) {
         <span className="k">{tr ? 'Entre as tuas contas' : o.io === 'in' ? 'Entrada (recebeste)' : 'Saída (gastaste)'}</span>
         <button type="button" className="linkbtn" onClick={() => (tr ? swap() : set('io', o.io === 'in' ? 'out' : 'in'))}>{tr ? 'inverter' : 'trocar'}</button>
       </div>
-      <div className="xc-main"><span className="xc-d">{o.desc || '—'}</span><b className={'num ' + (!tr && o.io === 'in' ? 'pos' : '')}>{c ? (tr ? '' : o.io === 'in' ? '+' : '−') + eur(c) : 'falta o valor'}</b></div>
+      <div className="xc-main"><CatTile id={o.cat} size={42} /><span className="xc-d">{o.desc || '—'}</span><b className={'num ' + (!tr && o.io === 'in' ? 'pos' : '')}>{c ? (tr ? '' : o.io === 'in' ? '+' : '−') + eur(c) : 'falta o valor'}</b></div>
       {tr
         ? <div className="xc-flow">
           <span><small>Saída</small><b>{o.acc || 'conta?'}</b><em className="num">−{c ? eur(c) : '…'}</em></span>
@@ -82,7 +94,7 @@ function Card ({ m, onChange, onAdd, onCancel, pessoas }) {
       {o.who && o.cat === 'Transferências & Grupo' && (
         <div className="xc-ask">
           <p className="note" style={{ margin: '8px 0 0' }}>Para que foi? Assim conta no teu gasto certo.</p>
-          <div className="chips scroll">{SPEND_CATS.map(x => <button key={x.id} type="button" className="chip" onClick={() => set('cat', x.id)}>{x.nome}</button>)}</div>
+          <CatPick value="" so={SPEND_CATS.map(x => x.id)} onChange={v => set('cat', v)} />
         </div>
       )}
       {edit && (
@@ -93,10 +105,7 @@ function Card ({ m, onChange, onAdd, onCancel, pessoas }) {
             <label className="field">Data<input type="date" value={o.d} onChange={e => set('d', e.target.value)} /></label>
           </div>
           <label className="field">Descrição<input value={o.desc} onChange={e => set('desc', e.target.value)} /></label>
-          <div className="grid2">
-            <label className="field">Categoria<select value={o.cat} onChange={e => set('cat', e.target.value)}>{CATS.map(x => <option key={x.id} value={x.id}>{x.nome}</option>)}</select></label>
-            {!tr && <label className="field">Conta<select value={o.acc || 'Outra'} onChange={e => set('acc', e.target.value)}>{CONTAS.map(a => <option key={a}>{a}</option>)}</select></label>}
-          </div>
+          <CatPick value={o.cat} onChange={v => set('cat', v)} />
           {tr && (
             <div className="grid2">
               <label className="field">Sai de<select value={o.acc || 'Revolut'} onChange={e => set('acc', e.target.value)}>{CONTAS.map(a => <option key={a}>{a}</option>)}</select></label>
@@ -104,7 +113,7 @@ function Card ({ m, onChange, onAdd, onCancel, pessoas }) {
             </div>
           )}
           {subs.length > 0 && <div className="chips">{subs.map(s => <button key={s} type="button" className="chip" aria-pressed={o.sub === s} onClick={() => set('sub', o.sub === s ? '' : s)}>{s}</button>)}</div>}
-          {!tr && <label className="field">Pessoa<input list="ppl2" value={o.who || ''} placeholder="opcional" onChange={e => set('who', e.target.value)} /><datalist id="ppl2">{pessoas.map(p => <option key={p} value={p} />)}</datalist></label>}
+          {!tr && <div className="grid2"><label className="field">Conta<select value={o.acc || 'Outra'} onChange={e => set('acc', e.target.value)}>{CONTAS.map(a => <option key={a}>{a}</option>)}</select></label><label className="field">Pessoa<input list="ppl2" value={o.who || ''} placeholder="opcional" onChange={e => set('who', e.target.value)} /><datalist id="ppl2">{pessoas.map(p => <option key={p} value={p} />)}</datalist></label></div>}
         </div>
       )}
       <div className="xc-acts">
@@ -126,9 +135,11 @@ export default function Assistant () {
   const [rec, setRec] = useState(null)
   const end = useRef(null)
   const [editId, setEditId] = useState(null)
+  const [editT, setEditT] = useState(null)
+  const freq = useMemo(() => frequentes(D.all, today()), [D.all])
   const editRow = editId && D.all.find(r => r.id === editId)
   const ctx = { pessoas: D.pessoas, correcoes: D.correcoes }
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [msgs.length])
+  useEffect(() => { if (msgs.length) end.current?.scrollIntoView({ block: 'end' }) }, [msgs.length])
   useEffect(() => { // vindo de "Completar" (atalho sem valor)
     const id = +sp.get('inbox'); if (!id) return
     const w = D.inboxWait.find(x => x.id === id); if (!w) return
@@ -175,9 +186,19 @@ export default function Assistant () {
       setMsgs(ms => ms.map((x, j) => (j === i ? { ...x, state: 'applied' } : x))); toast('Horas guardadas.')
     } catch (e) { toast('Não guardei: ' + e.message) }
   }
+  async function criarTarefa (t, texto) {
+    const { titulo, data, hora } = lerTarefa(texto, diaHoje())
+    try {
+      const x = await D.addTarefa({ titulo, data: data || diaHoje(), hora: hora || null, area: D.area || '', projeto: '', prioridade: 0, repetir: '', pontos: 1, tipo: '' })
+      setMsgs(ms => [...ms, { who: 'me', text: t }, { who: 'task', id: x.id }]); toast('Tarefa criada.', () => D.removeTarefa(x.id))
+    } catch (e) { setText(t); toast('Não guardei: ' + e.message) }
+  }
+  // outra vez o mesmo gasto: abre o cartão já preenchido, com o valor da última vez
+  const repetir = x => setMsgs(ms => [...ms, { who: 'card', o: { io: 'out', val: (x.v / 100).toFixed(2).replace('.', ','), d: today(), desc: x.desc, cat: x.cat, sub: x.sub, acc: x.conta, who: '' }, src: x.desc, state: 'pending' }])
   function send (raw) {
     const t = (raw ?? text).replace(/^[^\p{L}\d]+/u, '').trim(); if (!t) return
     setText('')
+    const pt = pedidoTarefa(t); if (pt) { criarTarefa(t, pt); return }
     const pm = personal(t)
     if (pm) { setMsgs(ms => [...ms, { who: 'me', text: t }, pm]); return }
     const pi = pendingIdx()
@@ -222,7 +243,9 @@ export default function Assistant () {
           <div className="hello">
             <div className="hi-top"><Me size={76} className="bob" /><p className="hi-big">Olá{D.prefs.nome ? ', ' + D.prefs.nome : ''}! Como te posso ajudar hoje?</p></div>
             <div className="hi-grid">{[['spark', 'Planeia o meu dia', 'Blocos com as tarefas e o calendário'], ['target', 'Em que me devo focar?', 'O mais urgente primeiro'], ['mic', 'Registar um gasto', 'Ex.: Uber 7,40 noite'], ['chart', 'Resumo da semana', 'Gastos, tarefas e sono']].map(([e, t, d]) => <button key={t} type="button" className="qa" onClick={() => (t === 'Registar um gasto' ? document.querySelector('.composer input')?.focus() : send(t))}><span className="qa-e"><Icon n={e} s={22} /></span><b>{t}</b><small>{d}</small></button>)}</div>
-            <p>Escreve ou dita o que gastaste ou recebeste. Mostro-te um cartão para confirmares antes de guardar. Também respondo a perguntas sobre as tuas contas.</p>
+            {freq.length > 0 && <><h2 className="fr-h">Registar outra vez</h2><div className="fr-g">{freq.map(x => <button key={x.k} type="button" onClick={() => repetir(x)}><CatTile id={x.cat} size={36} /><span><b>{x.desc}</b><small className="num">{eur(x.v)}</small></span></button>)}</div></>}
+            <h2 className="fr-h">Também podes escrever</h2>
+            <p>Escreve ou dita o que gastaste ou recebeste. Mostro-te um cartão para confirmares antes de guardar. Também crio tarefas (“lembra-me de…”) e respondo a perguntas sobre as tuas contas.</p>
             <p className="note">“Entrada” ou “recebi” = dinheiro que entra. Para corrigir, diz por exemplo “afinal foram 10”, “é entrada”, “foi ontem” ou “põe em TVDE noite”.</p>
             <div className="chips">{SUGS.map(s => <button key={s} type="button" className="chip" onClick={() => send(s)}>{s}</button>)}</div>
           </div>
@@ -232,17 +255,19 @@ export default function Assistant () {
           if (m.who === 'me') return <div key={k} className="bub me">{m.text}</div>
           if (m.who === 'bot') return <div key={k} className="botrow"><Me size={30} /><div className="bub bot">{m.text}</div></div>
           if (m.who === 'plan') return <div key={k} className="botrow wide"><Me size={30} /><PlanCard m={m} onApply={() => applyPlan(i)} /></div>
+          if (m.who === 'task') return <TaskCard key={k} t={D.tarefas.find(x => x.id === m.id)} onOpen={() => setEditT(m.id)} />
           if (m.state === 'added' && m.id) return <AddedCard key={k} m={m} r={D.all.find(r => r.id === m.id)} onOpen={() => setEditId(m.id)} />
           return <Card key={k} m={m} pessoas={D.pessoas} onChange={o => setMsgs(ms => ms.map((x, j) => (j === i ? { ...x, o } : x)))} onAdd={() => add(i)} onCancel={() => setMsgs(ms => ms.map((x, j) => (j === i ? { ...x, state: 'cancelled' } : x)))} />
         })}
         <div ref={end} className="chat-end" />
       </div>
- <div className="qchips">{QUICK.map(q => <button key={q} type="button" className="chip" onClick={() => send(q)}>{q}</button>)}</div>
+      <div className="qchips">{!visible.length ? null : <>{freq.slice(0, 3).map(x => <button key={x.k} type="button" className="chip" onClick={() => repetir(x)}><Icon n="repeat" s={15} />{x.desc}</button>)}{QUICK.map(([ic, q]) => <button key={q} type="button" className="chip" onClick={() => send(q)}><Icon n={ic} s={15} />{q}</button>)}</>}</div>
       <form className="composer" onSubmit={e => { e.preventDefault(); send() }}>
-        <input value={text} enterKeyHint="send" placeholder="Ex.: Uber 7,40 noite" aria-label="Mensagem" onChange={e => setText(e.target.value)} />
+        <input value={text} enterKeyHint="send" placeholder="Uber 7,40 noite" aria-label="Mensagem" onChange={e => setText(e.target.value)} />
         <button type="button" className={'ibtn' + (rec ? ' rec' : '')} aria-label={rec ? 'Parar' : 'Ditar'} onClick={mic}><Icon n="mic" /></button>
         <button type="submit" className="ibtn primary" aria-label="Enviar" disabled={!text.trim()}><Icon n="send" /></button>
       </form>
+      {editT && D.tarefas.some(x => x.id === editT) && <TaskSheet x={D.tarefas.find(x => x.id === editT)} onClose={() => setEditT(null)} />}
       {editRow && <EditSheet key={editId} r={editRow} onClose={() => setEditId(null)} />}
     </div>
   )

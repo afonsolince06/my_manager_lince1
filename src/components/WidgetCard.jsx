@@ -36,8 +36,10 @@ export default function WidgetCard () {
         <button className="btn primary" type="button" onClick={copiar}>Copiar</button>
       </>}
       {k && <p className="note">Tamanhos: pequeno mostra o que vem a seguir, médio o saldo com o gasto de hoje, grande os teus dias. Para trocar, escreve em Parameter: <b>dinheiro</b> ou <b>pontos</b> (pequeno), <b>seguir</b> (médio), <b>dia</b> (grande).</p>}
+      <div className="row-btns">
       {!texto && <button className="btn primary" type="button" disabled={busy} onClick={criar}>{k ? 'Criar texto novo' : 'Ligar widget'}</button>}
-      {k && <button className="btn" type="button" disabled={busy} onClick={desligar}>Desligar widget</button>}
+      {k && <button className="btn" type="button" disabled={busy} onClick={desligar}>Desligar</button>}
+      </div>
     </section>
   )
 }

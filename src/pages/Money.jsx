@@ -7,6 +7,8 @@ import { eur, eurS, fmtD, today, monthOf, MES } from '../lib/format.js'
 import { Section, Money, Icon, Avatar, CatTile, Seg } from '../components/ui.jsx'
 import { TxList } from '../components/Tx.jsx'
 import DayBars from '../components/DayBars.jsx'
+import MonthBars from '../components/MonthBars.jsx'
+import { porMes, previsao } from '../lib/dias.js'
 import TopBar from '../components/TopBar.jsx'
 import Balance, { Acertos } from '../components/Balance.jsx'
 import { acertosPendentes, alertaFimMes } from '../lib/balance.js'
@@ -68,6 +70,10 @@ export default function MoneyPage () {
   const selDia = dia.startsWith(D.month) ? dia : ''
   const ultimos = useMemo(() => { const V = D.doMes.filter(r => r.estado !== 'no extrato' && !escondido(r, { conta: D.conta })); return (D.conta ? V : juntarPares(V, D.all)).slice(0, 6) }, [D.doMes, D.all, D.conta])
   const difPrev = S.gasto - prevTot
+  const meses = useMemo(() => porMes(D.all.filter(D.naConta), D.months.slice(0, 12)).slice(-6), [D.all, D.months, D.conta])
+  const cheios = meses.filter(x => x.m !== monthOf(today()) && x.v > 0) // a média só com meses acabados
+  const media = cheios.length ? Math.round(cheios.reduce((s, x) => s + x.v, 0) / cheios.length) : 0
+  const prev = previsao(R, D.month, today())
   const sald = D.saldos.filter(s => s.inicio.slice(0, 7) === D.month && (!D.conta || s.conta === D.conta))
   return (
     <>
@@ -86,6 +92,12 @@ export default function MoneyPage () {
           {graf === 'dia' && selDia && <Link className="he-l" to={'/movimentos?d=' + selDia}>Ver os movimentos de {fmtD(selDia)}<Icon n="right" s={16} /></Link>}
         </>}
       </section>
+      {prev && (
+        <section className="card prev">
+          <span className="ctile" style={{ '--c': 'var(--accent)', width: 40, height: 40 }}><Icon n="chart" /></span>
+          <p><b>A este ritmo gastas {eur(prev.total)} até ao fim do mês</b><small>{eur(prev.ritmo)} por dia, sem contar subscrições{media > 0 && ` · ${prev.total > media ? 'acima' : 'abaixo'} da tua média (${eur(media)})`}</small></p>
+        </section>
+      )}
       <div className="trio">
         <Link to="/movimentos?f=receitas"><span>Entrou</span><b className="num">{eur(S.entrou)}</b></Link>
         <Link to="/movimentos?f=apostas"><span>Apostas</span><b className={'num ' + (S.apostas > 0 ? 'pos' : S.apostas < 0 ? 'neg' : '')}>{eurS(S.apostas)}</b></Link>
@@ -137,6 +149,11 @@ export default function MoneyPage () {
       </div>
 
       <div className="col">
+      {meses.length > 1 && (
+        <Section id="meses" title="Mês a mês" right={media ? 'média ' + eur(media) : ''}>
+          <MonthBars meses={meses} sel={D.month} onPick={D.setMonth} />
+        </Section>
+      )}
       <Balance />
 
       {sald.length > 0 && (

@@ -102,7 +102,7 @@ export function DataProvider ({ children }) {
     const mesAnterior = rec.rows.filter(r => monthOf(r.data) === pm && inConta(r))
     return {
       loading: rows === null, error, all: rec.rows, fimExtrato: rec.fimExtrato, months: mList, month: m, setMonth, conta, setConta, contas, pessoas,
-      doMes, mesAnterior, mesAnteriorK: pm, orcamentos: orc, tarefas, rotinas, feitos, prefs, recompensas, resgates, sono, saldos, reais, correcoes, inboxWait, setInboxWait, reload: load, projetos, notas, area, setArea,
+      doMes, mesAnterior, mesAnteriorK: pm, orcamentos: orc, tarefas, rotinas, feitos, prefs, recompensas, resgates, sono, saldos, reais, correcoes, inboxWait, setInboxWait, reload: load, naConta: inConta, projetos, notas, area, setArea,
       importInbox: () => importInbox(pessoas, correcoes),
       async add (row) { const { data, error } = await supa.from('movimentos').insert(row).select().single(); if (error) throw error; setRows(rs => [data, ...rs]); return data },
       async update (id, patch) { const { data, error } = await supa.from('movimentos').update({ ...patch, editado: new Date().toISOString() }).eq('id', id).select().single(); if (error) throw error; setRows(rs => rs.map(r => (r.id === id ? data : r))); return data },
