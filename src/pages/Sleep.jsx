@@ -19,32 +19,46 @@ export default function Sleep () {
   const lista = D.sono.slice().reverse().slice(0, 60)
   return (
     <>
-      <header className="top"><div className="top-r1"><Link className="ibtn ghost" to="/dia" aria-label="Voltar"><Icon n="left" /></Link><h1 className="ptitle">Sono</h1><button className="ibtn" type="button" aria-label="Registar sono" onClick={() => setForm({})}><Icon n="plus" /></button></div></header>
-      <section className="card">
-        <Seg value={n} onChange={setN} options={[[7, '7 dias'], [30, '30 dias'], [90, '90 dias']]} />
+      <header className="top"><div className="top-r1"><Link className="ibtn ghost" to="/dia" aria-label="Voltar"><Icon n="left" /></Link><h1 className="ptitle">Sono</h1><span /></div></header>
+      <div className="cols">
+      <div className="col">
+      <section className="card hero lua">
+        <div className="he-t"><p className="lbl">Dormes em média</p><button className="he-b" type="button" onClick={() => setForm({})}><Icon n="plus" s={18} />Registar</button></div>
+        <div className="hero-n"><span className="big">{fmtDur(r.media)}</span></div>
         {!D.sono.length
-          ? <p className="note">Ainda não registaste nenhuma noite. Toca em + e escreve a que horas te deitaste e acordaste.</p>
+          ? <p className="he-s">Ainda não registaste nenhuma noite. Toca em Registar e escreve a que horas te deitaste e acordaste.</p>
           : <>
-            <div className="sl-kpis">
-              <div><small>Média</small><b>{fmtDur(r.media)}</b><small>{dif == null ? `${r.dias} de ${n} dias` : dif === 0 ? 'igual ao período antes' : `${dif > 0 ? '+' : '−'}${fmtDur(Math.abs(dif))} que antes`}</small></div>
-              <div><small>Na meta ({fmtDur(meta)})</small><b>{r.naMeta}/{r.dias}</b><small>noites</small></div>
-              <div><small>Falta de sono</small><b>{fmtDur(r.divida)}</b><small>somado abaixo da meta</small></div>
-              <div><small>Deitas-te às</small><b>{r.deitar || '—'}</b><small>{r.desvio != null ? `± ${r.desvio} min` : 'em média'}</small></div>
-            </div>
+            <p className="he-s">{dif == null ? `${r.dias} de ${n} noites registadas` : dif === 0 ? `Igual aos ${n} dias antes` : `${fmtDur(Math.abs(dif))} ${dif > 0 ? 'a mais' : 'a menos'} do que nos ${n} dias antes`}</p>
+            <Seg small value={n} onChange={setN} options={[[7, '7 dias'], [30, '30 dias'], [90, '90 dias']]} />
             <SleepBars key={n} rows={D.sono} ate={hoje} n={n} meta={meta} />
-            <p className="note">{[r.qualidade != null && `Qualidade média ${String(r.qualidade).replace('.', ',')} em 5.`, r.melhor && r.dias > 1 && `Melhor noite ${fmtDur(r.melhor.minutos)} (${fmtD(r.melhor.dia)}), pior ${fmtDur(r.pior.minutos)} (${fmtD(r.pior.dia)}).`, seguidos(D.sono, hoje) > 1 && `${seguidos(D.sono, hoje)} dias seguidos a registar.`].filter(Boolean).join(' ')}</p>
           </>}
       </section>
+      {D.sono.length > 0 && <>
+        <div className="trio">
+          <div><span>Na meta</span><b className="num">{r.naMeta} de {r.dias}</b></div>
+          <div><span>Sono em falta</span><b className="num">{fmtDur(r.divida)}</b></div>
+          <div><span>Deitas-te</span><b className="num">{r.deitar || '—'}</b></div>
+        </div>
+        <p className="note">{[r.desvio > 0 && `A hora de deitar varia ${r.desvio} min.`, r.qualidade != null && `Qualidade média ${String(r.qualidade).replace('.', ',')} em 5.`, seguidos(D.sono, hoje) > 1 && `${seguidos(D.sono, hoje)} dias seguidos a registar.`].filter(Boolean).join(' ')}</p>
+      </>}
       <section className="card">
         <div className="ch"><h2>Meta por noite</h2></div>
         <div className="chips">{METAS.map(m => <button key={m} type="button" className="chip" aria-pressed={meta === m} onClick={() => D.setPref('sono_meta', m).catch(e => toast('Não guardei: ' + e.message))}>{fmtDur(m)}</button>)}</div>
       </section>
+      </div>
+      <div className="col">
       {lista.length > 0 && <section className="card">
-        <div className="ch"><h2>Noites</h2></div>
-        <ul className="kv">{lista.map(x => (
-          <li key={x.dia}><span className="bal-acc"><span>{fmtD(x.dia)}{x.deitar ? <small> · {hhmm(x.deitar)} → {hhmm(x.acordar)}</small> : ''}</span><small>{[x.qualidade && QUAL[x.qualidade], x.nota].filter(Boolean).join(' · ')}</small></span><button className="linkbtn" type="button" onClick={() => setForm(x)}><b>{fmtDur(x.minutos)}</b></button></li>
+        <div className="ch"><h2>Noites</h2><span className="hint">toca para corrigir</span></div>
+        <ul className="noites">{lista.map(x => (
+          <li key={x.dia}><button type="button" onClick={() => setForm(x)}>
+            <span className="no-d"><b>{+x.dia.slice(8)}</b><small>{fmtD(x.dia).split(' ')[1]}</small></span>
+            <span className="no-t"><span className="track"><i style={{ width: Math.min(100, x.minutos / 600 * 100) + '%', background: x.minutos >= meta ? 'var(--lua)' : 'color-mix(in srgb,var(--lua) 45%,var(--card))' }} /></span><small>{[x.deitar && `${hhmm(x.deitar)} às ${hhmm(x.acordar)}`, x.qualidade && QUAL[x.qualidade], x.nota].filter(Boolean).join(' · ') || 'sem horas'}</small></span>
+            <b className="num">{fmtDur(x.minutos)}</b>
+          </button></li>
         ))}</ul>
       </section>}
+      </div>
+      </div>
       {form && <SleepForm inicial={form.dia ? form : null} onClose={() => setForm(null)} />}
     </>
   )

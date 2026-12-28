@@ -1,16 +1,18 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useData, ls } from '../lib/store.jsx'
-import { summary, people, efeito } from '../lib/model.js'
+import { summary, people, efeito, escondido, juntarPares } from '../lib/model.js'
 import { cat, catName } from '../lib/categories.js'
-import { eur, eurS, fmtD, today, monthOf } from '../lib/format.js'
-import { Section, Money, Icon, Avatar } from '../components/ui.jsx'
+import { eur, eurS, fmtD, today, monthOf, MES } from '../lib/format.js'
+import { Section, Money, Icon, Avatar, CatTile, Seg } from '../components/ui.jsx'
 import { TxList } from '../components/Tx.jsx'
+import DayBars from '../components/DayBars.jsx'
+import MonthBars from '../components/MonthBars.jsx'
+import { porMes, previsao } from '../lib/dias.js'
 import TopBar from '../components/TopBar.jsx'
 import Balance, { Acertos } from '../components/Balance.jsx'
 import { acertosPendentes, alertaFimMes } from '../lib/balance.js'
 import Budgets from '../components/Budgets.jsx'
-import { MES } from '../lib/format.js'
 import { budgetsSemDuplicar } from '../lib/hub.js'
 
 const daysInM = m => { const [y, mm] = m.split('-').map(Number); return new Date(y, mm, 0).getDate() }
@@ -24,18 +26,19 @@ function SpendChart ({ R, prev, month, budgets, lastDay, prevName }) {
   const max = Math.max(1, ...cur.map(p => p[1]), ...ref.map(p => p[1]))
   const xy = ([d, v]) => [((d - 1) / (n - 1)) * W, H - 4 - v / max * (H - 12)]
   const path = ps => ps.map((p, i) => (i ? 'L' : 'M') + xy(p).map(v => v.toFixed(1)).join(' ')).join(' ')
-  if (cur.length < 2) return null
+  if (cur.length < 2) return <p className="db-r"><span>Precisa de pelo menos dois dias.</span></p>
   const fim = cur[cur.length - 1]; const refHoje = lim ? lim / n * fim[0] : (ref[fim[0] - 1]?.[1] || 0)
+  const acima = fim[1] - refHoje
   return (
-    <section className="card">
-      <div className="ch"><h2>Ritmo do mês</h2><span className="hint">{lim ? 'vs orçamento' : 'vs ' + prevName}</span></div>
-      <svg className="lchart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
-        <path d={path(ref)} fill="none" stroke="var(--ink-3)" strokeWidth="1.6" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
-        <path d={path(cur)} fill="none" stroke={fim[1] > refHoje ? 'var(--neg)' : 'var(--accent)'} strokeWidth="2.4" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-        <circle cx={xy(fim)[0]} cy={xy(fim)[1]} r="4" fill={fim[1] > refHoje ? 'var(--neg)' : 'var(--accent)'} />
+    <div className="ritmo">
+      <p className="db-r"><span>{acima > 0 ? 'Acima' : 'Abaixo'} {lim ? 'do ritmo do orçamento' : 'de ' + prevName + ' no mesmo dia'}</span><b className="num">{eur(Math.abs(Math.round(acima)))}</b></p>
+      <svg className="lchart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`Gasto acumulado ${eur(fim[1])}, referência ${eur(Math.round(refHoje))}`}>
+        <path d={path(ref)} fill="none" stroke="currentColor" strokeOpacity=".55" strokeWidth="1.6" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+        <path d={`${path(cur)} L${xy(fim)[0]} ${H} L0 ${H} Z`} fill="currentColor" fillOpacity=".1" />
+        <path d={path(cur)} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
       </svg>
-      <div className="lc-leg"><span><i style={{ background: fim[1] > refHoje ? 'var(--neg)' : 'var(--accent)' }} />Gasto acumulado {eur(fim[1])}</span><span><i className="dash" />{lim ? `Ritmo do orçamento (${eur(Math.round(refHoje))} até hoje)` : `${prevName} até ao mesmo dia (${eur(refHoje)})`}</span></div>
-    </section>
+      <div className="lc-leg"><span><i />Gasto acumulado</span><span><i className="dash" />{lim ? `Orçamento (${eur(Math.round(refHoje))} até hoje)` : `${prevName} (${eur(refHoje)})`}</span></div>
+    </div>
   )
 }
 
@@ -62,23 +65,44 @@ export default function MoneyPage () {
   const prevTot = Object.values(prevBy).reduce((a, b) => a + b, 0)
   const temPrev = D.mesAnterior.length > 0
   const amigosNet = people(R).reduce((s, p) => s + p.rec - p.env, 0)
+  const [graf, setGraf] = useState(() => ls.get('graf', 'dia'))
+  const [dia, setDia] = useState('')
+  const selDia = dia.startsWith(D.month) ? dia : ''
+  const ultimos = useMemo(() => { const V = D.doMes.filter(r => r.estado !== 'no extrato' && !escondido(r, { conta: D.conta })); return (D.conta ? V : juntarPares(V, D.all)).slice(0, 6) }, [D.doMes, D.all, D.conta])
+  const difPrev = S.gasto - prevTot
+  const meses = useMemo(() => porMes(D.all.filter(D.naConta), D.months.slice(0, 12)).slice(-6), [D.all, D.months, D.conta])
+  const cheios = meses.filter(x => x.m !== monthOf(today()) && x.v > 0) // a média só com meses acabados
+  const media = cheios.length ? Math.round(cheios.reduce((s, x) => s + x.v, 0) / cheios.length) : 0
+  const prev = previsao(R, D.month, today())
   const sald = D.saldos.filter(s => s.inicio.slice(0, 7) === D.month && (!D.conta || s.conta === D.conta))
   return (
     <>
       <TopBar />
-      <div className="chips links"><Link className="chip" to="/movimentos">📋 Movimentos</Link><Link className="chip" to="/amigos">👥 Amigos</Link><Link className="chip" to="/mais">⬆️ Importar extrato</Link></div>
+      <div className="cols">
+      <div className="col">
       <section className="card hero">
-        <p className="lbl">Gastaste</p>
+        <div className="he-t"><p className="lbl">Gastaste</p><Link className="he-b" to="/assistente"><Icon n="plus" s={18} />Registar</Link></div>
         <div className="hero-n"><Money c={S.gasto} big /></div>
-        <p className="note">{S.gasto ? `Cerca de ${eur(Math.round(S.gasto / days))} por dia. Não conta apostas, poupança nem dinheiro entre amigos sem categoria.` : 'Ainda sem gastos neste mês.'}</p>
-        <div className="trio">
-          <Link to="/movimentos?f=receitas"><span>Entrou</span><b className="num">{eur(S.entrou)}</b></Link>
-          <Link to="/movimentos?f=apostas"><span>Apostas</span><b className={'num ' + (S.apostas > 0 ? 'pos' : S.apostas < 0 ? 'neg' : '')}>{eurS(S.apostas)}</b></Link>
-          <Link to="/amigos"><span>Amigos</span><b className={'num ' + (amigosNet > 0 ? 'pos' : '')}>{eurS(amigosNet)}</b></Link>
-        </div>
+        <p className="he-s">{S.gasto ? <>{eur(Math.round(S.gasto / days))} por dia{temPrev && <> · {eur(Math.abs(difPrev))} {difPrev > 0 ? 'a mais' : 'a menos'} do que {cutDay === '31' ? 'em ' + prevName : `de 1 a ${+cutDay} de ${prevName}`}</>}</> : 'Ainda sem gastos neste mês.'}</p>
+        {S.gasto > 0 && <>
+          <Seg small value={graf} onChange={v => { setGraf(v); ls.set('graf', v) }} options={[['dia', 'Por dia'], ['ritmo', 'Acumulado']]} />
+          {graf === 'dia'
+            ? <DayBars rows={R} month={D.month} sel={selDia} onPick={setDia} height={104} />
+            : <SpendChart R={R} prev={D.mesAnterior} month={D.month} budgets={D.orcamentos} lastDay={lastDay} prevName={prevName} />}
+          {graf === 'dia' && selDia && <Link className="he-l" to={'/movimentos?d=' + selDia}>Ver os movimentos de {fmtD(selDia)}<Icon n="right" s={16} /></Link>}
+        </>}
       </section>
-
-      <SpendChart R={R} prev={D.mesAnterior} month={D.month} budgets={D.orcamentos} lastDay={lastDay} prevName={prevName} />
+      {prev && (
+        <section className="card prev">
+          <span className="ctile" style={{ '--c': 'var(--accent)', width: 40, height: 40 }}><Icon n="chart" /></span>
+          <p><b>A este ritmo gastas {eur(prev.total)} até ao fim do mês</b><small>{eur(prev.ritmo)} por dia, sem contar subscrições{media > 0 && ` · ${prev.total > media ? 'acima' : 'abaixo'} da tua média (${eur(media)})`}</small></p>
+        </section>
+      )}
+      <div className="trio">
+        <Link to="/movimentos?f=receitas"><span>Entrou</span><b className="num">{eur(S.entrou)}</b></Link>
+        <Link to="/movimentos?f=apostas"><span>Apostas</span><b className={'num ' + (S.apostas > 0 ? 'pos' : S.apostas < 0 ? 'neg' : '')}>{eurS(S.apostas)}</b></Link>
+        <Link to="/amigos"><span>Amigos</span><b className={'num ' + (amigosNet > 0 ? 'pos' : '')}>{eurS(amigosNet)}</b></Link>
+      </div>
 
       {alertaFimMes(acertosPendentes(D.reais), today()) && (
         <section className="card alerta-fim">
@@ -96,27 +120,40 @@ export default function MoneyPage () {
         </Section>
       )}
 
+      <section className="card">
+        <div className="ch"><h2>Últimos movimentos</h2><Link className="lk" to="/movimentos">Ver todos</Link></div>
+        <TxList rows={ultimos} empty="Ainda sem movimentos neste mês." />
+      </section>
+
       <Section id="cats" title="Para onde foi o dinheiro" right={bars.length ? eur(totBars) : ''}>
         <div className="chips"><button type="button" className="chip" aria-pressed={verApostas} onClick={togApostas}>{verApostas ? '✓ ' : ''}Mostrar apostas</button></div>
         {!bars.length && <p className="empty">Sem gastos neste mês.</p>}
-        <ul className="bars">
+        <ul className="bars cats">
           {bars.map(c => (
             <li key={c.id}>
               <button type="button" onClick={() => nav(c.aposta ? '/movimentos?f=apostas' : '/categoria/' + encodeURIComponent(c.id))}>
-                <span className="b-t"><span className="b-n">{c.aposta ? 'Apostas (perdeste)' : catName(c.id)}</span><span className="b-v num">{eur(c.v)}</span><Icon n="chev" s={16} /></span>
+                <CatTile id={c.id} size={38} />
+                <span className="b-t"><span className="b-n">{c.aposta ? 'Apostas (perdeste)' : catName(c.id)}</span><span className="b-v num">{eur(c.v)}</span></span>
                 <span className="track"><i style={{ width: Math.max(2, c.v / max * 100) + '%', background: cat(c.id).cor }} /></span>
-                <span className="b-s">{Math.round(c.v / (totBars || 1) * 100)}% · {c.R.length} {c.R.length === 1 ? 'movimento' : 'movimentos'}{c.aposta && S.apostasAmigosN ? ` · inclui ${eurS(S.apostasAmigos)} de amigos` : ''}{!c.aposta && temPrev && <> · <span className={'cmp ' + (c.v - (prevBy[c.id] || 0) > 0 ? 'neg' : 'pos')}>{c.v - (prevBy[c.id] || 0) > 0 ? '▲' : '▼'} {eur(Math.abs(c.v - (prevBy[c.id] || 0)))}</span> vs {prevName}</>}</span>
+                <span className="b-s">{Math.round(c.v / (totBars || 1) * 100)}% · {c.R.length} {c.R.length === 1 ? 'movimento' : 'movimentos'}{c.aposta && S.apostasAmigosN ? ` · inclui ${eurS(S.apostasAmigos)} de amigos` : ''}{!c.aposta && temPrev && (c.v === (prevBy[c.id] || 0) ? ` · igual a ${prevName}` : <> · <span className={'cmp ' + (c.v - (prevBy[c.id] || 0) > 0 ? 'neg' : 'pos')}>{c.v - (prevBy[c.id] || 0) > 0 ? '▲' : '▼'} {eur(Math.abs(c.v - (prevBy[c.id] || 0)))}</span> vs {prevName}</>)}</span>
               </button>
             </li>
           ))}
         </ul>
+        {!perdaAp && <p className="note">Não conta apostas, poupança nem dinheiro entre amigos sem categoria.</p>}
         {verApostas && S.apostas >= 0 && apostasR.length > 0 && <p className="note">Nas apostas deste mês estás a ganhar {eur(S.apostas)}, por isso não há perda para mostrar.</p>}
-        {temPrev && bars.length > 0 && <p className="note">Comparado com {cutDay === '31' ? 'o mês todo de ' + prevName : `1 a ${+cutDay} de ${prevName}`}: {S.gasto - prevTot > 0 ? 'gastaste mais ' : 'gastaste menos '}{eur(Math.abs(S.gasto - prevTot))} no total.</p>}
         {perdaAp > 0 && <p className="note">Com as apostas, saíram {eur(totBars)} este mês. O "Gastaste" lá em cima continua sem apostas.</p>}
       </Section>
 
       <Budgets />
+      </div>
 
+      <div className="col">
+      {meses.length > 1 && (
+        <Section id="meses" title="Mês a mês" right={media ? 'média ' + eur(media) : ''}>
+          <MonthBars meses={meses} sel={D.month} onPick={D.setMonth} />
+        </Section>
+      )}
       <Balance />
 
       {sald.length > 0 && (
@@ -144,10 +181,8 @@ export default function MoneyPage () {
           <ul className="plist">{ppl.map(p => { const net = p.rec - p.env; return <li key={p.nome}><Link to={'/amigos/' + encodeURIComponent(p.nome)}><Avatar name={p.nome} /><span className="p-t"><span>{p.nome}</span><small>{[p.env && 'enviaste ' + eur(p.env), p.rec && 'recebeste ' + eur(p.rec)].filter(Boolean).join(' · ')}</small></span><b className={'num ' + (net > 0 ? 'pos' : '')}>{eurS(net)}</b></Link></li> })}</ul>
         </Section>
       )}
-
-      <Section id="ult" title="Últimos movimentos" right={<Link to="/movimentos">ver todos</Link>}>
-        <TxList rows={R.filter(r => r.fluxo2 !== 'interno').slice(0, 8)} />
-      </Section>
+      </div>
+      </div>
     </>
   )
 }

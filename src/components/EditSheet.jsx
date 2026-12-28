@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Sheet, Seg, toast } from './ui.jsx'
-import { CATS, cat } from '../lib/categories.js'
+import CatPick from './CatPick.jsx'
+import { cat } from '../lib/categories.js'
 import { useData, FLUXO } from '../lib/store.jsx'
 import { cents, eur, fmtD } from '../lib/format.js'
 import { fluxoOf } from '../lib/categories.js'
@@ -76,10 +77,10 @@ export default function EditSheet ({ r, onClose }) {
         </>}
       {r.estado && r.origem !== 'extrato' && <p className="note">{r.estado === 'no extrato' ? '✓ Já está no extrato, por isso não conta a dobrar.' : r.estado === 'por confirmar' ? 'Veio do atalho do iPhone. Ao guardar fica confirmado.' : r.estado === 'sem par' ? 'Não encontrei este valor no extrato. Confirma se está certo.' : ''}</p>}
       <label className="field">Descrição<input value={f.descricao} onChange={e => set('descricao', e.target.value)} /></label>
-      {!par && <div className="grid2">
-        <label className="field">Categoria<select value={f.categoria} onChange={e => set('categoria', e.target.value)}>{CATS.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
+      {!par && <>
+        <div className="field">Categoria<CatPick value={f.categoria} onChange={v => set('categoria', v)} /></div>
         <label className="field">Subcategoria<input list="subs" value={f.subcategoria} placeholder="ex.: TVDE noite" onChange={e => set('subcategoria', e.target.value)} /><datalist id="subs">{subs.map(s => <option key={s} value={s} />)}</datalist></label>
-      </div>}
+      </>}
       {!par && subs.length > 0 && <div className="chips">{subs.map(s => <button key={s} type="button" className="chip" aria-pressed={f.subcategoria === s} onClick={() => set('subcategoria', f.subcategoria === s ? '' : s)}>{s}</button>)}</div>}
       {par
         ? <div className="grid2">

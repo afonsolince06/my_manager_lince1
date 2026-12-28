@@ -17,7 +17,7 @@ export default function Login () {
   return (
     <div className="login">
       <div className="logo">€</div>
-      <h1>As tuas finanças</h1>
+      <h1>O teu dia e o teu dinheiro</h1>
       <form onSubmit={go} className="card">
         <label className="field">Email<input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} /></label>
         <label className="field">Palavra-passe<input type="password" autoComplete={mode === 'in' ? 'current-password' : 'new-password'} required minLength={8} value={pw} onChange={e => setPw(e.target.value)} /></label>

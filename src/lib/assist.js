@@ -2,6 +2,13 @@
 import { norm, eur, fmtD } from './format.js'
 import { planDay, semana, prazos, faltamTxt, TIPOS, ativa } from './hub.js'
 
+/** "lembra-me de…", "tarefa: …", "tenho de…" → o texto da tarefa (ou null se não for um pedido desses) */
+export function pedidoTarefa (t) {
+  if (/\?\s*$/.test(t)) return null
+  const m = t.trim().match(/^(?:lembra-?\s?me\s+(?:de\s+|que\s+|para\s+)?|(?:nova\s+|criar?\s+)?tarefa\s*:?\s+|tenho\s+(?:de|que)\s+)(.+)/i)
+  return m ? m[1][0].toUpperCase() + m[1].slice(1) : null
+}
+
 export function intent (t) {
   const s = norm(t)
   if (/\b(planeia|planear|planeja|organiza)\b.*\b(dia|hoje)\b|\bplano (do|de) (dia|hoje)\b/.test(s)) return 'plano'
